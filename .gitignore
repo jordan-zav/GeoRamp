@@ -8,3 +8,6 @@ test-data/
 dist/_package_*/
 dist/_last_stage.txt
 dist/*.zip
+
+# Local development instructions
+AGENTS.md
