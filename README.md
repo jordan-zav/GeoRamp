@@ -10,7 +10,7 @@
 Inspect raster distributions, choose an explicit stretch and apply repeatable
 continuous or classified colour tables without losing NoData semantics.
 
-[![Status: experimental](https://img.shields.io/badge/status-experimental-f59e0b)](#project-status)
+[![Status: release](https://img.shields.io/badge/status-release-589632)](#project-status)
 [![QGIS plugin 1.1.0](https://img.shields.io/badge/QGIS%20plugin-1.1.0-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
 [![VS Code extension 0.4.1](https://img.shields.io/badge/VS%20Code-0.4.1-007acc?logo=visualstudiocode&logoColor=white)](vscode-georamp/package.json)
 [![Tests](https://img.shields.io/github/actions/workflow/status/jordan-zav/GeoRamp/tests.yml?branch=main&label=tests)](https://github.com/jordan-zav/GeoRamp/actions/workflows/tests.yml)
@@ -99,7 +99,7 @@ visual approximations and are not proprietary commercial colour tables.
 
 ## Install the QGIS plugin
 
-1. build <code>dist/georamp-1.1.0.zip</code> using <code>python scripts/package_plugin.py</code>; this version is local experimental development. Published assets, when available, are in [GitHub Releases](https://github.com/jordan-zav/GeoRamp/releases);
+1. download <code>georamp-1.1.0.zip</code> from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0), or build it using <code>python scripts/package_plugin.py</code> (use <code>--output-dir</code> to choose the artifact directory);
 2. open **Plugins → Manage and Install Plugins** in QGIS;
 3. choose **Install from ZIP**; and
 4. enable GeoRamp, then open **Raster → GeoRamp**.
@@ -232,8 +232,9 @@ signed and NoData-rich rasters.
 
 ## Project status
 
-The QGIS plugin is now local experimental version 1.1.0, following the 1.0.0
-submission baseline. It has not been pushed or published as part of this update.
+The QGIS plugin release is 1.1.0, following the 1.0.0 submission baseline.
+Install its ZIP from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0).
+Availability in the QGIS plugin repository is a separate publication and review step.
 The independently versioned VS Code extension remains 0.4.1.
 
 Executed validation: 21 Python tests and Ruff passed. The packaged GUI was run

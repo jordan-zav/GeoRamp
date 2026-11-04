@@ -22,8 +22,10 @@ y no sustituye el análisis espacial con CRS explícito.
 
 ## Instalar y empezar en QGIS
 
-Requiere QGIS 3.34 o superior. La versión local 1.1.0 es experimental y todavía
-no se ha publicado; parte de la base 1.0.0. Se probó con QGIS 3.44.12.
+Requiere QGIS 3.34 o superior. La versión 1.1.0 se distribuye en la
+[release de GitHub](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0).
+La disponibilidad en el repositorio de complementos QGIS requiere una publicación
+y revisión separadas. Se probó con QGIS 3.44.12.
 
 1. Obtén un ZIP desde [Releases](https://github.com/jordan-zav/GeoRamp/releases)
    cuando esté disponible, o genéralo con el empaquetador.

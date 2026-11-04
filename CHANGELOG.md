@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 — Extent stretches and editable transfer curves (local development)
+## 1.1.0 — Extent stretches and editable transfer curves (2026-11-04)
 
 - Statistics from the whole raster, a fixed map-canvas extent, a following
   canvas extent, or a custom/drawn rectangle; per-layer CRS transformation.
@@ -19,7 +19,7 @@
 - Visible Windows QGIS desktop review uses a public Terrain Tiles elevation
   tile in addition to synthetic GUI tests; original raster hashes are preserved.
 - Scrollable settings keep polygon controls accessible in shorter windows.
-- Local experimental build; not yet a public release.
+- Installable QGIS plugin ZIP distributed through the GitHub v1.1.0 release.
 
 ## 1.0.0 — Primera versión para publicación
 

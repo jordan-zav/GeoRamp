@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import configparser
+import argparse
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -18,16 +19,16 @@ def plugin_version() -> str:
     return metadata["general"]["version"]
 
 
-def build_archive() -> Path:
-    output_dir = ROOT / "dist"
-    output_dir.mkdir(exist_ok=True)
+def build_archive(output_dir: Path | None = None) -> Path:
+    output_dir = output_dir or ROOT / "dist"
+    output_dir.mkdir(parents=True, exist_ok=True)
     archive = output_dir / f"{PLUGIN_NAME}-{plugin_version()}.zip"
 
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for source in sorted(PLUGIN_DIR.rglob("*")):
             if not source.is_file():
                 continue
-            if "__pycache__" in source.parts or source.suffix in {".pyc", ".pyo"}:
+            if source.name == "AGENTS.md" or "__pycache__" in source.parts or source.suffix in {".pyc", ".pyo"}:
                 continue
             bundle.write(source, Path(PLUGIN_NAME) / source.relative_to(PLUGIN_DIR))
         for relative_name in ("LICENSE", "CHANGELOG.md"):
@@ -37,4 +38,6 @@ def build_archive() -> Path:
 
 
 if __name__ == "__main__":
-    print(build_archive())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, help="Directory for the distributable ZIP.")
+    print(build_archive(parser.parse_args().output_dir))
