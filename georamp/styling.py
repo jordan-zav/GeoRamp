@@ -113,7 +113,7 @@ def create_renderer(layer, calculated, settings):
     ramp = QgsColorRampShader()
     ramp.setClip(False)
     ramp.setColorRampType(
-        QgsColorRampShader.Discrete if discrete else QgsColorRampShader.Interpolated
+        QgsColorRampShader.Type.Discrete if discrete else QgsColorRampShader.Type.Interpolated
     )
     ramp.setColorRampItemList(items)
     legend = QgsColorRampLegendNodeSettings()

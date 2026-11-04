@@ -23,7 +23,6 @@ from qgis.PyQt.QtCore import QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
-    QAction,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -57,6 +56,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .curve_editor import CurveHistogram
+from .qt_compat import QAction
 from .distributions import percentile_range
 from .follow import CanvasFollowManager
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
@@ -499,7 +499,9 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
                         low_percentile, high_percentile, messages,
                         sample_extent=None, scope="whole", revision=0,
                         user_nodata=(), use_source_nodata=True, mask_wkb=None):
-    tr = lambda key: messages.get(key, key)
+    def tr(key):
+        return messages.get(key, key)
+
     layer = QgsRasterLayer(source, "GeoRamp", provider_type)
     if not layer.isValid() or band < 1 or band > layer.bandCount():
         raise ValueError(tr("no_raster"))
@@ -603,7 +605,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
 
         self.setWindowTitle(self.t("window_title"))
         self.setWindowFlags(
-            self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowSystemMenuHint
+            self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint | Qt.WindowType.WindowSystemMenuHint
         )
         self.resize(1380, 700)
         self.setMinimumSize(1050, 580)
@@ -629,11 +631,11 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.multi_menu = QMenu(self)
         self.multi_tabs = QTabWidget()
         self.multi_list = QListWidget()
-        self.multi_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.multi_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.multi_list.setMinimumSize(420, 280)
         self.multi_tree = QTreeWidget()
         self.multi_tree.setHeaderHidden(True)
-        self.multi_tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.multi_tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.multi_tree.setMinimumSize(420, 280)
         self.multi_tabs.addTab(self.multi_list, self.t("multi_alpha"))
         self.multi_tabs.addTab(self.multi_tree, self.t("multi_layer_manager"))
@@ -646,8 +648,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.multi_help_label = QLabel(self.t("multi_help"))
         self.multi_help_label.setWordWrap(True)
         self.multi_all_button, self.multi_none_button = QPushButton(), QPushButton()
-        self.multi_all_button.clicked.connect(lambda: self.set_all_multi_layers(Qt.Checked))
-        self.multi_none_button.clicked.connect(lambda: self.set_all_multi_layers(Qt.Unchecked))
+        self.multi_all_button.clicked.connect(lambda: self.set_all_multi_layers(Qt.CheckState.Checked))
+        self.multi_none_button.clicked.connect(lambda: self.set_all_multi_layers(Qt.CheckState.Unchecked))
         multi_buttons = QHBoxLayout()
         multi_buttons.addWidget(self.multi_all_button)
         multi_buttons.addWidget(self.multi_none_button)
@@ -680,9 +682,9 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.palette_combo.hide()
         self.palette_search, self.category_combo = QLineEdit(), QComboBox()
         self.palette_gallery = QListWidget()
-        self.palette_gallery.setViewMode(QListWidget.IconMode)
-        self.palette_gallery.setResizeMode(QListWidget.Adjust)
-        self.palette_gallery.setMovement(QListWidget.Static)
+        self.palette_gallery.setViewMode(QListWidget.ViewMode.IconMode)
+        self.palette_gallery.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.palette_gallery.setMovement(QListWidget.Movement.Static)
         self.palette_gallery.setWrapping(True)
         self.palette_gallery.setIconSize(QSize(170, 18))
         self.palette_gallery.setGridSize(QSize(205, 44))
@@ -814,7 +816,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.viewer_canvas.setMapTool(self.viewer_pan_tool)
         self.viewer_message = QLabel(self.t("viewer_waiting"))
         self.viewer_message.setWordWrap(True)
-        self.viewer_message.setAlignment(Qt.AlignCenter)
+        self.viewer_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         viewer_layout = QVBoxLayout()
         viewer_layout.addWidget(self.viewer_message)
         viewer_layout.addWidget(self.viewer_canvas, 1)
@@ -825,14 +827,14 @@ class ColourDialog(StretchControlsMixin, QDialog):
         config_page_layout = QHBoxLayout(config_page)
         self.controls_scroll = QScrollArea()
         self.controls_scroll.setWidgetResizable(True)
-        self.controls_scroll.setFrameShape(QFrame.NoFrame)
+        self.controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.controls_scroll.setWidget(controls_widget)
         config_page_layout.addWidget(self.controls_scroll, 2)
         config_page_layout.addWidget(self.viewer_group, 1)
 
         self.stats_label = QLabel()
         self.stats_label.setWordWrap(True)
-        self.stats_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.stats_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.histogram_label = HistogramView()
         self.sigma_overlay = QCheckBox("Media ± nσ" if self.language == "es" else "Mean ± nσ")
         self.stat_overlay = QCheckBox()
@@ -848,7 +850,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.sigma_overlay.toggled.connect(self.update_histogram_sigma)
         self.histogram_sigma.valueChanged.connect(self.update_histogram_sigma)
         self.table = QTableWidget(0, 4)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
         preview_layout = QVBoxLayout()
         preview_layout.addWidget(self.stats_label)
@@ -860,7 +862,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         sigma_row.addWidget(self.sigma_summary, 1)
         preview_layout.addLayout(sigma_row)
         preview_layout.addWidget(self.histogram_cursor)
-        histogram_splitter = QSplitter(Qt.Vertical)
+        histogram_splitter = QSplitter(Qt.Orientation.Vertical)
         histogram_splitter.addWidget(self.histogram_label)
         histogram_splitter.addWidget(self.table)
         histogram_splitter.setChildrenCollapsible(False)
@@ -875,10 +877,10 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.tabs.addTab(config_page, "")
         self.tabs.addTab(preview_page, "")
 
-        self.buttons = QDialogButtonBox(QDialogButtonBox.Apply | QDialogButtonBox.Close)
-        self.preview_button = self.buttons.addButton("", QDialogButtonBox.ActionRole)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Apply | QDialogButtonBox.StandardButton.Close)
+        self.preview_button = self.buttons.addButton("", QDialogButtonBox.ButtonRole.ActionRole)
         self.preview_button.clicked.connect(self.preview)
-        self.buttons.button(QDialogButtonBox.Apply).clicked.connect(self.apply)
+        self.buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.apply)
         self.buttons.rejected.connect(self.close)
 
         main_layout = QVBoxLayout(self)
@@ -1070,8 +1072,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
             self.t("zone"), self.t("minimum_bin"), self.t("maximum_bin"), self.t("color")
         ])
         self.preview_button.setText(self.t("preview"))
-        self.buttons.button(QDialogButtonBox.Apply).setText(self.t("apply"))
-        self.buttons.button(QDialogButtonBox.Close).setText(self.t("close"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Apply).setText(self.t("apply"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Close).setText(self.t("close"))
         self.update_combo_text(self.method_combo, {
             "linear": self.t("linear"),
             "normal": self.t("normal"),
@@ -1152,7 +1154,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         ]
         for layer in sorted(layers, key=lambda item: item.name().casefold()):
             item = QListWidgetItem(layer.name())
-            item.setData(Qt.UserRole, layer.id())
+            item.setData(Qt.ItemDataRole.UserRole, layer.id())
             self.multi_list.addItem(item)
         self.multi_tree.clear()
         self.add_multi_layer_tree_items(
@@ -1168,7 +1170,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         for node in parent_node.children():
             if isinstance(node, QgsLayerTreeGroup):
                 item = QTreeWidgetItem(parent_item, [node.name()])
-                item.setData(0, Qt.UserRole, None)
+                item.setData(0, Qt.ItemDataRole.UserRole, None)
                 self.add_multi_layer_tree_items(item, node)
                 if item.childCount() == 0:
                     parent_item.removeChild(item)
@@ -1179,11 +1181,11 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 if layer is None or layer.type() != QgsMapLayerType.RasterLayer:
                     continue
                 item = QTreeWidgetItem(parent_item, [layer.name()])
-                item.setData(0, Qt.UserRole, layer.id())
+                item.setData(0, Qt.ItemDataRole.UserRole, layer.id())
 
     @staticmethod
     def multi_tree_item_layer_ids(item):
-        layer_id = item.data(0, Qt.UserRole)
+        layer_id = item.data(0, Qt.ItemDataRole.UserRole)
         if layer_id:
             return [layer_id]
         layer_ids = []
@@ -1193,7 +1195,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
 
     def selected_multi_layer_ids_from_view(self, view_index):
         if view_index == 0:
-            return [item.data(Qt.UserRole) for item in self.multi_list.selectedItems()]
+            return [item.data(Qt.ItemDataRole.UserRole) for item in self.multi_list.selectedItems()]
         layer_ids, seen = [], set()
         for item in self.multi_tree.selectedItems():
             for layer_id in self.multi_tree_item_layer_ids(item):
@@ -1233,10 +1235,10 @@ class ColourDialog(StretchControlsMixin, QDialog):
         if 0 in targets:
             for row in range(self.multi_list.count()):
                 item = self.multi_list.item(row)
-                item.setSelected(item.data(Qt.UserRole) in layer_ids)
+                item.setSelected(item.data(Qt.ItemDataRole.UserRole) in layer_ids)
         if 1 in targets:
             def select_tree_item(item):
-                layer_id = item.data(0, Qt.UserRole)
+                layer_id = item.data(0, Qt.ItemDataRole.UserRole)
                 item.setSelected(bool(layer_id and layer_id in layer_ids))
                 for index in range(item.childCount()):
                     select_tree_item(item.child(index))
@@ -1256,7 +1258,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
 
     def set_all_multi_layers(self, state):
         view = self.multi_list if self.multi_tabs.currentIndex() == 0 else self.multi_tree
-        if state == Qt.Checked:
+        if state == Qt.CheckState.Checked:
             view.selectAll()
         else:
             view.clearSelection()
@@ -1357,7 +1359,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
             icon = palette_icon(PALETTES[palette_id])
             self.palette_combo.addItem(icon, label, palette_id)
             gallery_item = QListWidgetItem(icon, label)
-            gallery_item.setData(Qt.UserRole, palette_id)
+            gallery_item.setData(Qt.ItemDataRole.UserRole, palette_id)
             gallery_item.setToolTip(label)
             self.palette_gallery.addItem(gallery_item)
         if self.custom_palette_stops and category in ("all", "custom"):
@@ -1369,7 +1371,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 gallery_item = QListWidgetItem(
                     palette_icon(self.custom_palette_stops), label
                 )
-                gallery_item.setData(Qt.UserRole, "custom")
+                gallery_item.setData(Qt.ItemDataRole.UserRole, "custom")
                 gallery_item.setToolTip(label)
                 self.palette_gallery.addItem(gallery_item)
         index = self.palette_combo.findData(current)
@@ -1378,7 +1380,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         selected_id = self.palette_combo.currentData()
         for row in range(self.palette_gallery.count()):
             item = self.palette_gallery.item(row)
-            if item.data(Qt.UserRole) == selected_id:
+            if item.data(Qt.ItemDataRole.UserRole) == selected_id:
                 self.palette_gallery.setCurrentItem(item)
                 break
         self.palette_gallery.blockSignals(False)
@@ -1397,13 +1399,13 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.active_palette_name.setText(self.palette_combo.currentText())
         for row in range(self.palette_gallery.count()):
             item = self.palette_gallery.item(row)
-            if item.data(Qt.UserRole) == palette_id:
+            if item.data(Qt.ItemDataRole.UserRole) == palette_id:
                 self.palette_gallery.setCurrentItem(item)
                 break
         self.update_ramp_preview()
 
     def choose_palette_from_gallery(self, item):
-        index = self.palette_combo.findData(item.data(Qt.UserRole))
+        index = self.palette_combo.findData(item.data(Qt.ItemDataRole.UserRole))
         if index >= 0:
             self.palette_combo.setCurrentIndex(index)
 
@@ -1493,7 +1495,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
             self.progress_dialog = QProgressDialog(
                 progress_text, self.t("cancel"), 0, 100, self
             )
-            self.progress_dialog.setWindowModality(Qt.WindowModal)
+            self.progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
             self.progress_dialog.setMinimumDuration(0)
         self.active_task = QgsTask.fromFunction(
             self.t("processing"), analyse_raster_task,
@@ -1868,10 +1870,10 @@ def draw_histogram(painter, counts, values, minimum, maximum, language="es",
         painter.setPen(QColor("#e2e8f0"))
         painter.drawLine(left, y, right, y)
         painter.setPen(QColor("#334155"))
-        painter.drawText(2, y - 9, left - 10, 18, Qt.AlignRight | Qt.AlignVCenter,
+        painter.drawText(2, y - 9, left - 10, 18, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                          f"{peak * tick / 4:,.0f}")
     bin_width = plot_width / max(1, len(counts))
-    painter.setPen(Qt.NoPen)
+    painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor("#718096"))
     for i, count in enumerate(counts):
         bar_height = count / peak * plot_height
@@ -1912,8 +1914,8 @@ def draw_histogram(painter, counts, values, minimum, maximum, language="es",
         x = left + round(tick / ticks * plot_width)
         value = minimum + tick / ticks * (maximum - minimum)
         painter.drawLine(x, bottom, x, bottom + 5)
-        painter.drawText(x - 48, bottom + 8, 96, 20, Qt.AlignCenter, f"{value:.5g}")
-    painter.drawText(left, height - 24, plot_width, 20, Qt.AlignCenter,
+        painter.drawText(x - 48, bottom + 8, 96, 20, Qt.AlignmentFlag.AlignCenter, f"{value:.5g}")
+    painter.drawText(left, height - 24, plot_width, 20, Qt.AlignmentFlag.AlignCenter,
                      "Valor del ráster (unidades de la banda)" if es
                      else "Raster value (band units)")
 

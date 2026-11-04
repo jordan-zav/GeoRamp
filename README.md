@@ -11,7 +11,7 @@ Inspect raster distributions, choose an explicit stretch and apply repeatable
 continuous or classified colour tables without losing NoData semantics.
 
 [![Status: release](https://img.shields.io/badge/status-release-589632)](#project-status)
-[![QGIS plugin 1.1.0](https://img.shields.io/badge/QGIS%20plugin-1.1.0-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
+[![QGIS plugin 1.1.1](https://img.shields.io/badge/QGIS%20plugin-1.1.1-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
 [![VS Code extension 0.4.1](https://img.shields.io/badge/VS%20Code-0.4.1-007acc?logo=visualstudiocode&logoColor=white)](vscode-georamp/package.json)
 [![Tests](https://img.shields.io/github/actions/workflow/status/jordan-zav/GeoRamp/tests.yml?branch=main&label=tests)](https://github.com/jordan-zav/GeoRamp/actions/workflows/tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-0f766e)](LICENSE)
@@ -99,7 +99,7 @@ visual approximations and are not proprietary commercial colour tables.
 
 ## Install the QGIS plugin
 
-1. download <code>georamp-1.1.0.zip</code> from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0), or build it using <code>python scripts/package_plugin.py</code> (use <code>--output-dir</code> to choose the artifact directory);
+1. download <code>georamp-1.1.1.zip</code> from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.1), or build it using <code>python scripts/package_plugin.py</code> (use <code>--output-dir</code> to choose the artifact directory);
 2. open **Plugins → Manage and Install Plugins** in QGIS;
 3. choose **Install from ZIP**; and
 4. enable GeoRamp, then open **Raster → GeoRamp**.
@@ -232,9 +232,12 @@ signed and NoData-rich rasters.
 
 ## Project status
 
-The QGIS plugin release is 1.1.0, following the 1.0.0 submission baseline.
-Install its ZIP from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0).
+The QGIS plugin release is 1.1.1, including the 1.1.0 workflow improvements
+and fixes for the reported Qt6 enum and E731 scanner findings.
+Install its ZIP from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.1).
 Availability in the QGIS plugin repository is a separate publication and review step.
+The 1.1.1 patch passes 24 Python tests and the isolated Qt6 histogram checks;
+see [patch validation and runtime limits](docs/VALIDATION_1_1_1.md).
 The independently versioned VS Code extension remains 0.4.1.
 
 Executed validation: 21 Python tests and Ruff passed. The packaged GUI was run
@@ -252,7 +255,7 @@ by metadata have not been exercised in this validation.
 For reproduction in this managed Windows workspace, use DEVRESOURCES_RUN.cmd
 before development commands. The real-runtime check is:
 
-    scripts/run_qgis_python.cmd tests/qgis_smoke.py dist/georamp-1.1.0.zip
+    scripts/run_qgis_python.cmd tests/qgis_smoke.py dist/georamp-1.1.1.zip
 
 The launcher defaults to the installed QGIS 3.44.12; GEORAMP_QGIS_ROOT overrides
 that local path. The synthetic GUI test writes validation details under the

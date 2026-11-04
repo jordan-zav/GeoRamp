@@ -44,7 +44,10 @@ class CanvasFollowManager(QObject):
         self.layers[layer.id()] = json.loads(json.dumps(settings))
         self.layers[layer.id()]["dynamic_follow"] = True
         layer_id = layer.id()
-        callback = lambda: self.external_style_changed(layer_id)
+
+        def callback():
+            self.external_style_changed(layer_id)
+
         layer.styleChanged.connect(callback)
         self.callbacks[layer.id()] = callback
         layer.setCustomProperty("georamp/stretch", json.dumps(self.layers[layer.id()]))
@@ -215,7 +218,7 @@ class CanvasFollowManager(QObject):
     def report_error(self, layer, message):
         layer.setCustomProperty("georamp/follow_status", message)
         self.statusChanged.emit(message)
-        QgsMessageLog.logMessage(f"{layer.name()}: {message}", "GeoRamp", Qgis.Warning)
+        QgsMessageLog.logMessage(f"{layer.name()}: {message}", "GeoRamp", Qgis.MessageLevel.Warning)
 
     def shutdown(self):
         self.closed = True

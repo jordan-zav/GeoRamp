@@ -8,6 +8,20 @@ permissions:
   contents: read
 
 jobs:
+  qt6-widgets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Qt6 test binding
+        run: python -m pip install "PySide6>=6.6,<7"
+      - name: Check actual Qt6 attributes and histogram interactions
+        run: python -B scripts/check_qt6_widgets.py
+
   test-and-package:
     runs-on: ubuntu-latest
     steps:

@@ -28,7 +28,7 @@ class CurveHistogram(QWidget):
         self.selected = None
         self.dragging = None
         self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(320, 220)
 
     def to_pixel(self, value, colour):
@@ -61,7 +61,7 @@ class CurveHistogram(QWidget):
         if self.plot_data is None:
             return
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.draw_histogram(
             painter,
             *self.plot_data,
@@ -74,7 +74,7 @@ class CurveHistogram(QWidget):
             painter.save()
             painter.setClipRect(77, 51, self.width() - 111, self.height() - 108)
             painter.setPen(QPen(QColor("#00796b"), 2.5))
-            painter.setBrush(Qt.NoBrush)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
             path = QPainterPath()
             previous = None
             for value, colour in self.transfer:
@@ -102,7 +102,7 @@ class CurveHistogram(QWidget):
                     y - 8,
                     32,
                     18,
-                    Qt.AlignLeft | Qt.AlignVCenter,
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     str(percent),
                 )
         if self.editable:
@@ -125,9 +125,9 @@ class CurveHistogram(QWidget):
         if handle is not None:
             self.selected = handle
             self.setFocus()
-            if event.button() == Qt.RightButton:
+            if event.button() == Qt.MouseButton.RightButton:
                 self.pointRemoved.emit(handle)
-            elif event.button() == Qt.LeftButton:
+            elif event.button() == Qt.MouseButton.LeftButton:
                 self.dragging = handle
             self.update()
 
@@ -135,7 +135,7 @@ class CurveHistogram(QWidget):
         self.dragging = None
 
     def mouseDoubleClickEvent(self, event):
-        if not self.editable or not self.plot_data or event.button() != Qt.LeftButton:
+        if not self.editable or not self.plot_data or event.button() != Qt.MouseButton.LeftButton:
             return
         handle = self.nearest_handle(event.pos())
         if handle is not None:
@@ -183,21 +183,21 @@ class CurveHistogram(QWidget):
             or not 0 <= self.selected < len(self.controls)
         ):
             return super().keyPressEvent(event)
-        if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.pointRemoved.emit(self.selected)
             self.selected = None
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter):
+        elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.pointEditRequested.emit(self.selected)
-        elif event.key() in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down):
+        elif event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
             x, y = self.controls[self.selected]
             span = self.plot_data[3] - self.plot_data[2]
             x += (
                 span
                 * 0.01
-                * (int(event.key() == Qt.Key_Right) - int(event.key() == Qt.Key_Left))
+                * (int(event.key() == Qt.Key.Key_Right) - int(event.key() == Qt.Key.Key_Left))
             )
             y += 0.01 * (
-                int(event.key() == Qt.Key_Up) - int(event.key() == Qt.Key_Down)
+                int(event.key() == Qt.Key.Key_Up) - int(event.key() == Qt.Key.Key_Down)
             )
             self.pointMoved.emit(self.selected, x, y)
         else:

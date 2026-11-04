@@ -451,7 +451,7 @@ class StretchControlsMixin(PolygonAreaMixin):
             "compact_legend": self.compact_legend_check.isChecked(),
             "dynamic_follow": self.extent_combo.currentData() == "follow",
             "palette": [
-                [x, colour.name(QColor.HexArgb)] for x, colour in self.active_stops()
+                [x, colour.name(QColor.NameFormat.HexArgb)] for x, colour in self.active_stops()
             ],
         }
 

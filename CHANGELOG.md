@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 — Qt6 compatibility and scanner fixes (2026-11-04)
+
+- Migrate all 72 unscoped Qt/QGIS enum uses reported by the plugin checker.
+- Resolve QAction from QtGui on Qt6 and QtWidgets on Qt5.
+- Replace the two assigned lambdas reported by E731 with named functions.
+- Add regression guards for unscoped enums and assigned lambdas, plus Qt6
+  offscreen widget checks for histogram painting and control-point interaction.
+- Keep the existing QGIS version range; these checks do not certify a full
+  QGIS 4 runtime.
+
 ## 1.1.0 — Extent stretches and editable transfer curves (2026-11-04)
 
 - Statistics from the whole raster, a fixed map-canvas extent, a following

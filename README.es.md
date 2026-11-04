@@ -22,10 +22,13 @@ y no sustituye el análisis espacial con CRS explícito.
 
 ## Instalar y empezar en QGIS
 
-Requiere QGIS 3.34 o superior. La versión 1.1.0 se distribuye en la
-[release de GitHub](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.0).
+Requiere QGIS 3.34 o superior. La versión 1.1.1 se distribuye en la
+[release de GitHub](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.1).
+Incluye las funciones de 1.1.0 y corrige los enums Qt6 y los dos avisos E731.
 La disponibilidad en el repositorio de complementos QGIS requiere una publicación
 y revisión separadas. Se probó con QGIS 3.44.12.
+El parche 1.1.1 pasa 24 pruebas Python y la comprobación aislada del histograma
+en Qt6. Consulta su [validación y alcance](docs/VALIDATION_1_1_1.md).
 
 1. Obtén un ZIP desde [Releases](https://github.com/jordan-zav/GeoRamp/releases)
    cuando esté disponible, o genéralo con el empaquetador.

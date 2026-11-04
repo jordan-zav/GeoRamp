@@ -23,11 +23,11 @@ class PolygonDrawTool(QgsMapTool):
         super().__init__(canvas)
         self.vertices = []
         self.completed = False
-        self.band = QgsRubberBand(canvas, QgsWkbTypes.PolygonGeometry)
+        self.band = QgsRubberBand(canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
         self.band.setColor(QColor(0, 160, 130, 70))
         self.band.setStrokeColor(QColor("#008577"))
         self.band.setWidth(2)
-        self.setCursor(QCursor(Qt.CrossCursor))
+        self.setCursor(QCursor(Qt.CursorShape.CrossCursor))
 
     def draw(self, extra=None):
         points = self.vertices + ([extra] if extra else [])
@@ -50,9 +50,9 @@ class PolygonDrawTool(QgsMapTool):
             self.cancelled.emit()
 
     def canvasReleaseEvent(self, event):
-        if event.button() == Qt.RightButton:
+        if event.button() == Qt.MouseButton.RightButton:
             self.finish()
-        elif event.button() == Qt.LeftButton:
+        elif event.button() == Qt.MouseButton.LeftButton:
             self.vertices.append(QgsPointXY(self.toMapCoordinates(event.pos())))
             self.draw()
 
@@ -60,11 +60,11 @@ class PolygonDrawTool(QgsMapTool):
         self.draw(QgsPointXY(self.toMapCoordinates(event.pos())))
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
+        if event.key() == Qt.Key.Key_Escape:
             self.cancel()
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter):
+        elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.finish()
-        elif event.key() == Qt.Key_Backspace and self.vertices:
+        elif event.key() == Qt.Key.Key_Backspace and self.vertices:
             self.vertices.pop()
             self.draw()
 
@@ -77,7 +77,7 @@ class PolygonDrawTool(QgsMapTool):
 class PolygonAreaMixin:
     def build_polygon_controls(self, form):
         self.area_layer = QgsMapLayerComboBox()
-        self.area_layer.setFilters(QgsMapLayerProxyModel.PolygonLayer)
+        self.area_layer.setFilters(QgsMapLayerProxyModel.Filter.PolygonLayer)
         self.area_layer.setAllowEmptyLayer(True)
         self.area_layer.setLayer(None)
         self.area_selected = QCheckBox()
