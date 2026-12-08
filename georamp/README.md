@@ -85,6 +85,14 @@ nativos, transparencia de rangos NoData y metadatos de edición. GeoRamp puede
 recuperar la curva al importar el estilo; el área guardada se restaura fija.
 Sin GeoRamp, QGIS sigue pudiendo representar el estilo nativo.
 
+## Estiramiento científico y exportación
+
+- **Pivote.** Activa el anclaje para situar el color central, por ejemplo en 0 nT. El modo simétrico amplía ambos extremos hasta la misma distancia del pivote. El modo asimétrico conserva los límites cuando el pivote queda dentro del rango. En representación discreta, la zona que termina en el pivote usa el color central.
+- **SymLog y gamma.** SymLog trabaja en base 10 y usa una zona lineal alrededor de cero o del pivote. El umbral automático equivale al 1 % de la mayor distancia de los límites al centro. Con gamma igual a 1, los cortes son lineales en cada tramo.
+- **Rango compartido.** En modo multicapa, marca la casilla para reunir las muestras válidas de la banda seleccionada y calcular un solo histograma. El rango manual o los percentiles se aplican al conjunto. Previsualizar, Aplicar y Exportar tabla usan la misma escala. Aplicar fija la escala compartida del área muestreada, incluso cuando la vista preliminar sigue el lienzo.
+- **Leyenda y preajustes.** Configura decimales, notación científica, unidad y etiquetas de intervalo. QML conserva estos parámetros con la rampa y el renderizador. Los preajustes JSON se guardan en la carpeta georamp/presets del perfil de QGIS. La clave georamp/preset_directory permite elegir otra carpeta.
+- **Exportar tabla.** CLR guarda valor, RGBA y etiqueta. CPT guarda tramos GMT continuos o discretos. TBL guarda filas valor,R,G,B y ZON usa la tabla ASCII de cortes de Geosoft. Estas dos tablas RGB conservan los cortes y colores. Usa QML para conservar la configuración completa de QGIS. [GDAL](https://gdal.org/en/stable/programs/gdaldem.html) · [GMT](https://docs.generic-mapping-tools.org/dev/reference/features.html#regular-cpts) · [Seequent](https://help.seequent.com/Oasismontaj/2026.1/Content/ss/glossary/zone_file__zon.htm)
+
 ## Alcance
 
 Las rampas integradas son aproximaciones visuales y no tablas propietarias. El importador procesa tablas de texto, no formatos binarios o propietarios. La equivalencia exacta debe comprobarse con el mismo ráster y una tabla de referencia.

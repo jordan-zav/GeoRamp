@@ -1,4 +1,5 @@
 import bisect
+import json
 import math
 import os
 import re
@@ -56,11 +57,12 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .curve_editor import CurveHistogram
-from .distributions import percentile_range
+from .distributions import percentile_range, sampled_histogram
 from .follow import CanvasFollowManager
 from .qt_compat import QAction
+from .science import format_legend_value, shared_statistics
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
-from .styling import apply_style, calculate_style
+from .styling import apply_style, calculate_style, shared_layer_styles
 from .styling import create_renderer as build_renderer
 
 SAMPLE_GRID_SIZE = 512
@@ -440,7 +442,8 @@ PALETTE_CATEGORIES = {
 CATEGORY_IDS = ("all", "geophysics", "scientific", "diverging", "topographic", "classic", "custom")
 
 
-def sampled_raster_statistics(task, provider, band, extent, invalid_range_message,mask_wkb=None):
+def sampled_raster_statistics(task, provider, band, extent, invalid_range_message,
+                              mask_wkb=None, allow_constant=False):
     block = provider.block(band, extent, SAMPLE_GRID_SIZE, SAMPLE_GRID_SIZE)
     if block is None or not block.isValid():
         raise ValueError(invalid_range_message)
@@ -476,29 +479,18 @@ def sampled_raster_statistics(task, provider, band, extent, invalid_range_messag
             mean += delta / count
             m2 += delta * (value - mean)
         task.setProgress(10 + 30 * (row + 1) / SAMPLE_GRID_SIZE)
-    if not count or maximum <= minimum:
+    if not count or (maximum <= minimum and not allow_constant):
         raise ValueError(invalid_range_message)
     stddev = math.sqrt(m2 / (count - 1)) if count > 1 else 0.0
     return values, minimum, maximum, mean, stddev
-
-
-def sampled_histogram(values, minimum, maximum, bins):
-    counts = [0] * bins
-    span = maximum - minimum
-    if not math.isfinite(span) or span <= 0:
-        return counts
-    for value in values:
-        if minimum <= value <= maximum:
-            index = min(bins - 1, max(0, int(((value - minimum) / span) * bins)))
-            counts[index] += 1
-    return counts
 
 
 def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
                         manual_minimum, manual_maximum, use_percentiles,
                         low_percentile, high_percentile, messages,
                         sample_extent=None, scope="whole", revision=0,
-                        user_nodata=(), use_source_nodata=True, mask_wkb=None):
+                        user_nodata=(), use_source_nodata=True, mask_wkb=None,
+                        samples_only=False):
     def tr(key):
         return messages.get(key, key)
 
@@ -515,7 +507,9 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
             raise ValueError(tr("extent_empty"))
     task.setProgress(10)
     sample = sampled_raster_statistics(
-        task, provider, band, extent, tr("extent_empty") if sample_extent is not None else tr("invalid_range"),mask_wkb
+        task, provider, band, extent,
+        tr("extent_empty") if sample_extent is not None else tr("invalid_range"),
+        mask_wkb, allow_constant=samples_only,
     )
     if sample is None:
         return None
@@ -525,6 +519,18 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
     if task.isCanceled():
         return None
     task.setProgress(45)
+
+    metadata = {
+        "layer_id": layer_id, "band": band,
+        "scope": scope, "revision": revision,
+        "sample_extent": [extent.xMinimum(), extent.yMinimum(), extent.xMaximum(), extent.yMaximum()],
+        "sample_crs": layer.crs().toWkt(),
+        "area_wkb_hex": mask_wkb.hex() if mask_wkb else None,
+        "user_nodata": list(user_nodata), "use_source_nodata": use_source_nodata,
+        "nodata": provider.sourceNoDataValue(band) if provider.sourceHasNoDataValue(band) else None,
+    }
+    if samples_only:
+        return {**metadata, "sorted_samples": sorted(values)}
 
     minimum = manual_minimum if manual else data_minimum
     maximum = manual_maximum if manual else data_maximum
@@ -551,18 +557,43 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
     median = (sorted_samples[middle] if len(sorted_samples) % 2 else
               (sorted_samples[middle - 1] + sorted_samples[middle]) / 2)
     return {
-        "layer_id": layer_id, "band": band,
-        "scope": scope, "revision": revision,
-        "sample_extent": [extent.xMinimum(),extent.yMinimum(),extent.xMaximum(),extent.yMaximum()],
-        "sample_crs": layer.crs().toWkt(),
-        "area_wkb_hex": mask_wkb.hex() if mask_wkb else None,
-        "user_nodata": list(user_nodata), "use_source_nodata": use_source_nodata,
+        **metadata,
         "data_minimum": data_minimum, "data_maximum": data_maximum,
         "minimum": minimum, "maximum": maximum, "mean": mean,
         "stddev": stddev, "counts": counts, "sample_count": len(values),
         "median": median, "sorted_samples": sorted_samples,
-        "nodata": provider.sourceNoDataValue(band) if provider.sourceHasNoDataValue(band) else None,
     }
+
+
+def analyse_shared_rasters_task(task, requests, settings, messages):
+    class LayerProgress:
+        index = 0
+
+        def isCanceled(self):
+            return task.isCanceled()
+
+        def setProgress(self, percent):
+            task.setProgress(0.9 * (self.index * 100 + percent) / len(requests))
+
+    progress = LayerProgress()
+    layers = []
+    for index, (name, request) in enumerate(requests):
+        progress.index = index
+        try:
+            result = analyse_raster_task(
+                progress, **request, messages=messages, samples_only=True,
+                manual=False, manual_minimum=0, manual_maximum=0,
+                use_percentiles=False, low_percentile=0, high_percentile=100,
+            )
+        except (ValueError, RuntimeError) as error:
+            raise ValueError(f"{name}: {error}") from error
+        if result is None or task.isCanceled():
+            return None
+        layers.append(result)
+    shared = shared_statistics(layers, settings, HISTOGRAM_BINS, PERCENTILE_BINS, messages.get)
+    for layer in layers:
+        layer.pop("sorted_samples")
+    return {**layers[0], **shared, "shared_layers": layers}
 
 
 class HistogramView(CurveHistogram):
@@ -674,6 +705,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         multi_row = QHBoxLayout()
         multi_row.addWidget(self.multi_check)
         data_form.addRow("", multi_row)
+        self.build_shared_range_control(data_form)
         self.data_group = QGroupBox()
         self.data_group.setLayout(data_form)
 
@@ -730,11 +762,12 @@ class ColourDialog(StretchControlsMixin, QDialog):
         ramp_layout.addWidget(self.palette_gallery, 1)
         ramp_layout.addWidget(self.ramp_preview)
         ramp_layout.addLayout(style_row)
+        self.build_preset_buttons(ramp_layout)
         self.ramp_group = QGroupBox()
         self.ramp_group.setLayout(ramp_layout)
 
         self.method_combo, self.render_combo = QComboBox(), QComboBox()
-        for key in ("linear", "normal", "equal_area", "log_method"):
+        for key in ("linear", "normal", "equal_area", "log_method", "symlog", "gamma"):
             method = "log_linear" if key == "log_method" else key
             self.method_combo.addItem(self.t(key), method)
         self.method_combo.addItem(self.t("custom"),"custom")
@@ -767,6 +800,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         method_form.addRow("", legend_row)
         self.add_row(method_form, "normal_range", self.sigma_spin)
         self.add_row(method_form, "log_linear", self.log_shift)
+        self.build_science_controls(method_form)
         self.method_group = QGroupBox()
         self.method_group.setLayout(method_form)
 
@@ -880,6 +914,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Apply | QDialogButtonBox.StandardButton.Close)
         self.preview_button = self.buttons.addButton("", QDialogButtonBox.ButtonRole.ActionRole)
         self.preview_button.clicked.connect(self.preview)
+        self.export_table_button = self.buttons.addButton("", QDialogButtonBox.ButtonRole.ActionRole)
+        self.export_table_button.clicked.connect(self.export_current_table)
         self.buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.apply)
         self.buttons.rejected.connect(self.close)
 
@@ -949,6 +985,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.zones_spin.valueChanged.connect(self.refresh_live_style)
         self.sigma_spin.valueChanged.connect(self.refresh_live_style)
         self.log_shift.toggled.connect(self.refresh_live_style)
+        self.connect_science_signals()
 
     def load_settings(self):
         self._building_language = True
@@ -995,6 +1032,10 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.minimum_spin.setValue(float(self.settings.value(f"{SETTINGS_PREFIX}/minimum", 0)))
         self.maximum_spin.setValue(float(self.settings.value(f"{SETTINGS_PREFIX}/maximum", 1)))
         self.band_spin.setValue(int(self.settings.value(f"{SETTINGS_PREFIX}/band", 1)))
+        try:
+            self.restore_science_settings(json.loads(self.settings.value("georamp/science", "{}")))
+        except (TypeError, ValueError):
+            self.restore_science_settings({})
 
     @staticmethod
     def as_bool(value):
@@ -1003,8 +1044,9 @@ class ColourDialog(StretchControlsMixin, QDialog):
         return str(value).lower() in ("1", "true", "yes")
 
     def save_settings(self, *unused):
-        if self._building_language:
+        if self._building_language or self._stretch_updating:
             return
+        self.settings.setValue("georamp/science", json.dumps(self.science_settings()))
         self.settings.setValue(f"{SETTINGS_PREFIX}/language", self.language)
         self.settings.setValue(f"{SETTINGS_PREFIX}/palette", self.palette_combo.currentData())
         self.settings.setValue(f"{SETTINGS_PREFIX}/reverse", self.reverse_check.isChecked())
@@ -1079,6 +1121,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
             "normal": self.t("normal"),
             "equal_area": self.t("equal_area"),
             "log_linear": self.t("log_method"),
+            "symlog": self.t("symlog"),
+            "gamma": self.t("gamma"),
             "custom": self.t("custom"),
         })
         self.update_combo_text(self.render_combo, {
@@ -1118,6 +1162,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.refresh_multi_layers()
 
     def toggle_multi_mode(self, checked):
+        self.shared_range_check.setEnabled(checked)
         self.multi_select_button.setEnabled(checked)
         self.layer_combo.setVisible(not checked)
         self.multi_select_button.setVisible(checked)
@@ -1302,6 +1347,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.percentile_check.setEnabled(not enabled)
         self.low_percentile_spin.setEnabled(percentile_enabled)
         self.high_percentile_spin.setEnabled(percentile_enabled)
+        self.update_science_controls()
 
     def compact_legend_changed(self, checked):
         if checked and self.render_combo.currentData() != "continuous":
@@ -1327,7 +1373,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.start_calculation("live")
 
     def refresh_live_style(self, unused=None):
-        if not self.isVisible():
+        if self._stretch_updating or not self.isVisible():
             return
         if not self.last_analysis:
             self.queue_live_analysis()
@@ -1438,6 +1484,12 @@ class ColourDialog(StretchControlsMixin, QDialog):
     def start_calculation(self, action, layer_id=None):
         if self._closed:
             return
+        if action == "live" and self.active_task and self.pending_action != "live":
+            return
+        if action != "live":
+            self.live_timer.stop()
+        if action in ("live", "preview", "export", "apply") and self.uses_shared_range():
+            return self.start_shared_calculation(action)
         layer = (
             QgsProject.instance().mapLayer(layer_id)
             if layer_id is not None else self.current_layer()
@@ -1574,9 +1626,17 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 self.multi_apply_failures.append(str(error))
                 QTimer.singleShot(0, self.start_next_multi_apply)
                 return
+            if action == "live":
+                self.viewer_message.setText(str(error))
+                self.viewer_message.show()
+                return
             return QMessageBox.warning(self, self.t("task_failed"), str(error))
         if action == "preview":
             self.show_preview(calculated)
+        elif action == "export":
+            self.save_calculated_table(calculated)
+        elif action == "apply" and result.get("shared_layers"):
+            self.apply_shared_result(calculated)
         elif action == "apply":
             self.apply_result(calculated)
         elif action == "multi_apply":
@@ -1606,6 +1666,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
         layer = QgsProject.instance().mapLayer(result["layer_id"])
         es = self.language == "es"
         name = layer.name() if layer else result["layer_id"]
+        if result.get("shared_layers"):
+            name = self.t("shared_preview").format(count=len(result["shared_layers"]))
         stats_text = (f"{name} · {'Banda' if es else 'Band'} {result['band']}\n"
                       + stats_text + "\n"
                       + ("Muestras válidas" if es else "Valid samples")
@@ -1636,15 +1698,16 @@ class ColourDialog(StretchControlsMixin, QDialog):
         plot_counts = self._histogram_counts_cache
         self.histogram_label.plot_data = (plot_counts, values, plot_min, plot_max, self.language)
         self.histogram_label.transfer = result["transfer"]
-        self.histogram_label.controls = [(minimum+x*(maximum-minimum),y) for x,y in self.custom_curve]
+        self.histogram_label.controls = self.plotted_curve_controls(result)
         self.update_histogram_sigma()
         self.histogram_label.update()
         self.table.setRowCount(len(values))
+        settings = self.science_settings()
         for row, (value, colour) in enumerate(zip(values, colours)):
             self.table.setItem(row, 0, QTableWidgetItem(str(row + 1)))
             lower = minimum if row == 0 else values[row - 1]
-            self.table.setItem(row, 1, QTableWidgetItem(f"{lower:.10g}"))
-            self.table.setItem(row, 2, QTableWidgetItem(f"{value:.10g}"))
+            self.table.setItem(row, 1, QTableWidgetItem(format_legend_value(lower, settings)))
+            self.table.setItem(row, 2, QTableWidgetItem(format_legend_value(value, settings)))
             item = QTableWidgetItem(colour.name())
             item.setBackground(colour)
             luminance = 0.2126 * colour.red() + 0.7152 * colour.green() + 0.0722 * colour.blue()
@@ -1688,10 +1751,75 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.histogram_label.update()
 
     def apply(self):
-        if self.multi_check.isChecked():
+        if self.multi_check.isChecked() and not self.uses_shared_range():
             self.start_multi_apply()
         else:
             self.start_calculation("apply")
+
+    def start_shared_calculation(self, action):
+        layer_ids = self.selected_multi_layer_ids()
+        if not layer_ids:
+            if action == "live":
+                self.viewer_message.setText(self.t("multi_required"))
+                self.viewer_message.show()
+                self.viewer_canvas.setLayers([])
+                return
+            return QMessageBox.warning(self, self.t("apply_failed"), self.t("multi_required"))
+        if self.active_task is not None:
+            self.queued_action = (action, None)
+            self.active_task.cancel()
+            return
+        band = self.band_spin.value()
+        requests = []
+        try:
+            for layer_id in layer_ids:
+                layer = QgsProject.instance().mapLayer(layer_id)
+                if not isinstance(layer, QgsRasterLayer) or band > layer.bandCount():
+                    name = layer.name() if layer else layer_id
+                    raise ValueError(self.t("shared_invalid_band").format(name=name, band=band))
+                extent, mask = self.sampling_request(layer)
+                provider = layer.dataProvider()
+                requests.append((layer.name(), {
+                    "source": layer.source(),
+                    "provider_type": layer.providerType(), "layer_id": layer_id, "band": band,
+                    "scope": self.extent_combo.currentData(), "revision": self._revision,
+                    "sample_extent": extent, "mask_wkb": mask,
+                    "user_nodata": [(item.min(), item.max()) for item in provider.userNoDataValues(band)],
+                    "use_source_nodata": provider.useSourceNoDataValue(band),
+                }))
+        except (ValueError, QgsCsException, RuntimeError) as error:
+            if action == "live":
+                self.viewer_message.setText(str(error))
+                self.viewer_message.show()
+                return
+            return QMessageBox.warning(self, self.t("task_failed"), str(error))
+        self.pending_action = action
+        if action != "live":
+            self.multi_menu.hide()
+            self.progress_dialog = QProgressDialog(self.t("processing"), self.t("cancel"), 0, 100, self)
+            self.progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
+            self.progress_dialog.setMinimumDuration(0)
+        self.active_task = QgsTask.fromFunction(
+            self.t("processing"), analyse_shared_rasters_task, on_finished=self.calculation_finished,
+            requests=requests, settings=self.style_parameters(), messages=TEXT[self.language],
+        )
+        if self.progress_dialog:
+            self.active_task.progressChanged.connect(
+                lambda value: self.progress_dialog.setValue(round(value)) if self.progress_dialog else None
+            )
+            self.progress_dialog.canceled.connect(self.active_task.cancel)
+        QgsApplication.taskManager().addTask(self.active_task)
+
+    def apply_shared_result(self, calculated):
+        styles = shared_layer_styles(calculated)
+        if any(not isinstance(QgsProject.instance().mapLayer(style[0]["layer_id"]), QgsRasterLayer)
+               for style in styles):
+            return QMessageBox.warning(self, self.t("apply_failed"), self.t("no_raster"))
+        for style in styles:
+            self.apply_result(style)
+        QMessageBox.information(
+            self, self.t("window_title"), self.t("multi_done").format(success=len(styles), failed=0),
+        )
 
     def start_multi_apply(self):
         layer_ids = self.selected_multi_layer_ids()
@@ -1761,7 +1889,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
             return QMessageBox.warning(self, self.t("apply_failed"), self.t("no_raster"))
         self.follow_manager.unwatch(layer.id())
         state = apply_style(layer,calculated,self.style_parameters())
-        if result.get("scope")=="follow":
+        if state.get("dynamic_follow") and result.get("scope") == "follow":
             self.follow_manager.watch(layer,state)
         self.iface.layerTreeView().refreshLayerSymbology(layer.id())
         self.save_settings()
@@ -1923,10 +2051,26 @@ def draw_histogram(painter, counts, values, minimum, maximum, language="es",
 def read_palette(path, translate=None):
     tr = translate or (lambda key: TEXT["es"].get(key, key))
     rows = []
+    clr = str(path).lower().endswith(".clr")
     with open(path, "r", encoding="utf-8-sig") as source:
         for line in source:
             line = line.strip()
             if not line or line.startswith(("#", "//", "!")):
+                continue
+            if clr:
+                fields = re.split(r"[\s,;]+", line, maxsplit=5)
+                if len(fields) < 3:
+                    continue
+                try:
+                    float(fields[0])
+                except ValueError:
+                    continue
+                if len(fields) == 3:
+                    rows.append((None, list(map(float, fields))))
+                else:
+                    value, r, g, b = map(float, fields[:4])
+                    alpha = float(fields[4]) if len(fields) >= 5 else 255
+                    rows.append((value, [r, g, b, alpha]))
                 continue
             tokens = re.findall(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", line)
             if len(tokens) >= 3:
@@ -1946,7 +2090,7 @@ def read_palette(path, translate=None):
         positions = [i / (len(rows) - 1) for i in range(len(rows))]
     else:
         raise ValueError(tr("mixed_format"))
-    return [(p, QColor(round(rgb[0]), round(rgb[1]), round(rgb[2]))) for p, (_, rgb) in zip(positions, rows)]
+    return [(p, QColor(*[round(channel) for channel in rgb])) for p, (_, rgb) in zip(positions, rows)]
 
 
 class GeoRampPlugin:
