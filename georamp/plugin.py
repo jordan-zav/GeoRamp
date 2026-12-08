@@ -1954,8 +1954,18 @@ class GeoRampPlugin:
         self.iface, self.action, self.dialog = iface, None, None
         self.follow_manager = None
         self.stop_action = None
+        self.processing_provider = None
+
+    def initProcessing(self):
+        from .processing_provider import GeoRampProcessingProvider
+
+        if self.processing_provider is None:
+            provider = GeoRampProcessingProvider()
+            if QgsApplication.processingRegistry().addProvider(provider):
+                self.processing_provider = provider
 
     def initGui(self):
+        self.initProcessing()
         self.follow_manager = CanvasFollowManager(self.iface)
         self.action = QAction(
             QIcon(os.path.join(os.path.dirname(__file__), "icon.png")),
@@ -1971,14 +1981,18 @@ class GeoRampPlugin:
         self.follow_manager.restore_project()
 
     def unload(self):
+        if self.processing_provider is not None:
+            QgsApplication.processingRegistry().removeProvider(self.processing_provider)
+            self.processing_provider = None
         if self.dialog is not None:
             self.dialog.close()
         if self.follow_manager is not None:
             self.follow_manager.shutdown()
         if self.stop_action is not None:
             self.iface.removePluginRasterMenu(TEXT["es"]["menu"],self.stop_action)
-        self.iface.removePluginRasterMenu(TEXT["es"]["menu"], self.action)
-        self.iface.removeToolBarIcon(self.action)
+        if self.action is not None:
+            self.iface.removePluginRasterMenu(TEXT["es"]["menu"], self.action)
+            self.iface.removeToolBarIcon(self.action)
 
     def run(self):
         if self.dialog is None:
