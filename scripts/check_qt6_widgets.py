@@ -5,18 +5,18 @@ Only qgis.PyQt is bridged here. This does not emulate or certify QGIS core APIs.
 import ast
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import ModuleType
 
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 try:
-    from PyQt6 import QtCore, QtGui, QtWidgets, QtTest
+    from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
     binding = 'PyQt6'
 except ImportError:
-    from PySide6 import QtCore, QtGui, QtWidgets, QtTest
+    from PySide6 import QtCore, QtGui, QtTest, QtWidgets
     binding = 'PySide6'
 
 qgis = ModuleType('qgis')

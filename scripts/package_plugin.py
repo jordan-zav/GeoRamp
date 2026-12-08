@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import configparser
 import argparse
+import configparser
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
-
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "georamp"

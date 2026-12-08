@@ -1,7 +1,7 @@
 import ast
-from pathlib import Path
 import runpy
 import sys
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,15 +20,20 @@ def test_no_unscoped_qt_or_qgis_enums_return():
                 continue
             if node.value.id not in owners:
                 continue
-            if node.attr.startswith('Key_') or (node.attr[0].isupper() and node.attr not in types):
-                # Nested enum scope names are valid; unscoped enumerators are not.
-                if node.attr not in {'MouseButton','Key','CursorShape','AlignmentFlag','WindowType',
-                                     'CheckState','TextInteractionFlag','Orientation','ItemDataRole',
-                                     'WindowModality','FocusPolicy','BrushStyle','PenStyle','RenderHint',
-                                     'NameFormat','SelectionMode','EditTrigger','ViewMode','ResizeMode',
-                                     'Movement','Shape','StandardButton','ButtonRole','GeometryType',
-                                     'Filter','Type','MessageLevel'}:
-                    errors.append((path.name, node.lineno, node.value.id, node.attr))
+            # Nested enum scope names are valid; unscoped enumerators are not.
+            enum_scopes = {
+                'MouseButton', 'Key', 'CursorShape', 'AlignmentFlag', 'WindowType',
+                'CheckState', 'TextInteractionFlag', 'Orientation', 'ItemDataRole',
+                'WindowModality', 'FocusPolicy', 'BrushStyle', 'PenStyle', 'RenderHint',
+                'NameFormat', 'SelectionMode', 'EditTrigger', 'ViewMode', 'ResizeMode',
+                'Movement', 'Shape', 'StandardButton', 'ButtonRole', 'GeometryType',
+                'Filter', 'Type', 'MessageLevel',
+            }
+            is_enum_like = node.attr.startswith('Key_') or (
+                node.attr[0].isupper() and node.attr not in types
+            )
+            if is_enum_like and node.attr not in enum_scopes:
+                errors.append((path.name, node.lineno, node.value.id, node.attr))
     assert not errors, errors
 
 

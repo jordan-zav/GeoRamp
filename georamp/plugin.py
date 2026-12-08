@@ -56,9 +56,9 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .curve_editor import CurveHistogram
-from .qt_compat import QAction
 from .distributions import percentile_range
 from .follow import CanvasFollowManager
+from .qt_compat import QAction
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
 from .styling import apply_style, calculate_style
 from .styling import create_renderer as build_renderer
