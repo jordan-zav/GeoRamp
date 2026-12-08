@@ -1,11 +1,11 @@
 [general]
 name=GeoRamp
 description=Scientific colour ramps, automatic canvas stretches, polygon areas and editable histogram curves for QGIS.
-version=1.1.1
+version=1.2.0
 qgisMinimumVersion=3.34
 author=Jordan Zavaleta
 email=jordanzav@gisgeo.dev
-about=Style rasters with 27 scientific/geophysical ramps. Stretch from whole rasters, fixed/following canvas extents, rectangles or polygon masks with holes and feature selections. Applied layers can follow the canvas after the dialog closes, with explicit stop controls. Edit histogram transfer curves with draggable/numeric points and exchange native QML styles with editing/area metadata. English/Spanish GUI with NoData-aware sampling.
+about=Style rasters with 27 scientific/geophysical ramps. Supports Linear, Normal, Equal Area, Log-Linear, SymLog and Gamma stretches, symmetric/asymmetric pivot anchoring, shared multi-layer scales, whole/fixed/following canvas extents, rectangles or polygon masks with holes, editable histogram curves, CVD/luminance preview, integrated sun-shading, dockable panel mode, colour-table export (CLR/CPT/TBL/ZON), user presets, QML metadata and QGIS Processing algorithms (apply_style / apply_recipe). English/Spanish GUI with NoData-aware sampling.
 category=Raster
 icon=icon.png
 repository=https://github.com/jordan-zav/GeoRamp
@@ -16,4 +16,4 @@ license=GPL-3.0-or-later
 experimental=False
 deprecated=False
 hasProcessingProvider=True
-changelog=1.1.1 - Scoped Qt/QGIS enums for Qt6, Qt5/Qt6 QAction import compatibility and named callbacks replacing assigned lambdas. 1.1.0 - Automatic applied-layer canvas stretches, rectangle/polygon sampling areas, editable histogram curves, QML editing metadata and NoData transparency. 1.0.0 - Initial submission.
+changelog=1.2.0 - Symmetric/asymmetric pivot anchoring, SymLog and Gamma distributions, shared multi-layer scale, configurable legend formatting, CLR/CPT/TBL/ZON export and user presets, CVD/luminance preview, integrated sun-shading, dockable panel mode, and QGIS Processing provider (apply_style and apply_recipe with JSON recipes). 1.1.1 - Scoped Qt/QGIS enums for Qt6, Qt5/Qt6 QAction import compatibility and named callbacks replacing assigned lambdas. 1.1.0 - Automatic applied-layer canvas stretches, rectangle/polygon sampling areas, editable histogram curves, QML editing metadata and NoData transparency. 1.0.0 - Initial submission.

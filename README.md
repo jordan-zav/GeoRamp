@@ -11,7 +11,7 @@ Inspect raster distributions, choose an explicit stretch and apply repeatable
 continuous or classified colour tables without losing NoData semantics.
 
 [![Status: release](https://img.shields.io/badge/status-release-589632)](#project-status)
-[![QGIS plugin 1.1.1](https://img.shields.io/badge/QGIS%20plugin-1.1.1-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
+[![QGIS plugin 1.2.0](https://img.shields.io/badge/QGIS%20plugin-1.2.0-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
 [![VS Code extension 0.4.1](https://img.shields.io/badge/VS%20Code-0.4.1-007acc?logo=visualstudiocode&logoColor=white)](vscode-georamp/package.json)
 [![Tests](https://img.shields.io/github/actions/workflow/status/jordan-zav/GeoRamp/tests.yml?branch=main&label=tests)](https://github.com/jordan-zav/GeoRamp/actions/workflows/tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-0f766e)](LICENSE)
@@ -57,13 +57,13 @@ Raster layer / GeoTIFF
 
 | Area | Included support |
 | --- | --- |
-| Distributions | Linear, Normal, Equal Area/Histogram and Log-Linear |
-| Ramps | 27 built-in geophysical, scientific, divergent, topographic and bathymetric ramps |
-| Import | Text <code>CSV</code>, <code>TXT</code>, <code>TBL</code>, <code>ZON</code>, <code>CLR</code> and <code>LUT</code> colour tables |
-| Classification | 2–255 intervals, continuous or discrete representation |
-| Limits | Automatic/manual bounds, ramp inversion, sigma and percentile clipping |
-| Inspection | Responsive histogram, cursor coordinates, mean, median, approximate mode and observed coverage within mean ± n standard deviations |
-| Scale | Multi-layer selection by drag, Ctrl/Shift or QGIS layer groups; live preview of the first selected layer |
+| Distributions | Linear, Normal, Equal Area/Histogram, Log-Linear, SymLog and Gamma (with optional symmetric/asymmetric pivot anchoring) |
+| Ramps | 27 built-in geophysical, scientific, divergent, topographic and bathymetric ramps with CVD/luminance preview and perceptual metadata |
+| Import / Export | Import `CSV`, `TXT`, `TBL`, `ZON`, `CLR`, `LUT`; export `CLR`, `CPT`, `TBL`, `ZON`, JSON presets and native QML |
+| Classification | 2–255 intervals, continuous or discrete representation, configurable legend precision/units/ranges |
+| Limits | Automatic/manual bounds, ramp inversion, sigma/percentile clipping and shared multi-layer scales |
+| Inspection | Responsive histogram, editable transfer curves, cursor coordinates, mean, median, approximate mode, observed sigma coverage and integrated sun-shading |
+| Interface & Automation | Floating dialog or dockable QGIS panel, multi-layer selection and QGIS Processing provider (`georamp:apply_style`, `georamp:apply_recipe`) |
 | Persistence | Language, last configuration, imported table and QML style exchange |
 | Localization | Spanish and English interface |
 
@@ -232,13 +232,14 @@ signed and NoData-rich rasters.
 
 ## Project status
 
-The QGIS plugin release is 1.1.1, including the 1.1.0 workflow improvements
-and fixes for the reported Qt6 enum and E731 scanner findings.
-Install its ZIP from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.1).
-Availability in the QGIS plugin repository is a separate publication and review step.
-The 1.1.1 patch passes 24 Python tests and the isolated Qt6 histogram checks;
-see [patch validation and runtime limits](docs/VALIDATION_1_1_1.md).
-The independently versioned VS Code extension remains 0.4.1.
+The QGIS plugin version is 1.2.0, adding diverging pivot anchoring, SymLog and
+Gamma distributions, shared multi-layer scales, publication legend formatting,
+CLR/CPT/TBL/ZON export and user presets, CVD/luminance preview, integrated
+sun-shading, dockable panel mode and a QGIS Processing provider with JSON
+recipes. Availability in the QGIS plugin repository is a separate publication
+and review step. The integrated suite passes 197 Python tests, Ruff, offscreen
+Qt6 widget checks (164 Qt attributes) and 15/15 offscreen QGIS 3.44.12 smoke
+checks. The independently versioned VS Code extension remains 0.4.1.
 
 Executed validation: 21 Python tests and Ruff passed. The packaged GUI was run
 with QGIS 3.44.12, Qt offscreen, a synthetic two-band DEM and an isolated profile.

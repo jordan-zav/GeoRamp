@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 — Scientific precision, visual UX and QGIS Processing (2026-12-08)
+
+- Diverging pivot / zero-centered anchoring (symmetric and asymmetric modes) for
+  signed geophysical and elevation-difference rasters.
+- New SymLog (symmetric logarithmic) and Gamma (power-law) distributions.
+- Shared multi-layer scale with combined histogram and per-band NoData handling.
+- Configurable legend formatting (decimals, scientific notation, units and
+  discrete range labels) persisted in QML custom properties.
+- Colour-table export to CLR, CPT, TBL and ZON formats plus JSON user presets.
+- Color Vision Deficiency (Deuteranopia, Protanopia, Tritanopia) and luminance
+  preview modes with perceptual metadata in the ramp gallery (preview-only).
+- Integrated directional sun-shading (companion Multiply hillshade layer with
+  azimuth, altitude, Z-factor, opacity and multidirectional toggle).
+- Optional left/right dockable panel mode (`QDockWidget`) persisted in QGIS
+  settings.
+- QGIS Processing provider (`georamp:apply_style` and `georamp:apply_recipe`)
+  backed by a pure-Python JSON recipe schema (`georamp-recipe` v1).
+- CI improvements: Qt6 offscreen system libraries and Ruff lint gate.
+
 ## 1.1.1 — Qt6 compatibility and scanner fixes (2026-11-04)
 
 - Migrate all 72 unscoped Qt/QGIS enum uses reported by the plugin checker.
