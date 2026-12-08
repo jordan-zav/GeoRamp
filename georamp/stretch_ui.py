@@ -3,6 +3,7 @@
 import bisect
 import json
 import math
+from itertools import pairwise
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -24,7 +25,9 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .areas import PolygonAreaMixin
-from .curves import validate_curve
+from .curves import anchored_curve_position, validate_curve
+from .distributions import pivot_bounds, sampled_histogram
+from .science_ui import SCIENCE_TRANSLATIONS, ScienceControlsMixin
 from .styling import result_style_state
 
 TRANSLATIONS = {
@@ -85,7 +88,11 @@ TRANSLATIONS = {
 }
 
 
-class StretchControlsMixin(PolygonAreaMixin):
+for _language, _translations in SCIENCE_TRANSLATIONS.items():
+    TRANSLATIONS[_language].update(_translations)
+
+
+class StretchControlsMixin(ScienceControlsMixin, PolygonAreaMixin):
     def init_stretch_state(self):
         self.custom_curve = [(0.0, 0.0), (1.0, 1.0)]
         self._base_method = "linear"
@@ -170,6 +177,7 @@ class StretchControlsMixin(PolygonAreaMixin):
         self.curve_hint.setText(self.t("curve_hint"))
         self.curve_axis_label.setText(self.t("curve_axis"))
         self.update_extent_widgets()
+        self.translate_science_controls()
 
     def connect_extent_canvas(self):
         if not self._scope_connected:
@@ -278,10 +286,10 @@ class StretchControlsMixin(PolygonAreaMixin):
             return
         # Use the actual rendered break-to-colour relationship, not raw PDF counts.
         candidates = {0.0: 0.0, 1.0: 1.0}
-        for i, value in enumerate(values):
+        for value, position in zip(values, result["positions"]):
             x = (value - lo) / (hi - lo)
             if 0 < x < 1:
-                candidates[x] = i / (len(values) - 1)
+                candidates[x] = position
         points = sorted(candidates.items())
         if len(points) > 64:
             points = [points[round(i * (len(points) - 1) / 63)] for i in range(64)]
@@ -319,6 +327,21 @@ class StretchControlsMixin(PolygonAreaMixin):
         self.show_preview(calculated, activate=False)
         self.show_live_preview(calculated)
 
+    def curve_bounds(self):
+        result = self.last_analysis
+        return pivot_bounds(
+            result["minimum"], result["maximum"], self.pivot_enabled_check.isChecked(),
+            self.pivot_value_spin.value(), self.pivot_mode_combo.currentData(),
+        )
+
+    def plotted_curve_controls(self, result):
+        lo, hi, pivot = result["minimum"], result["maximum"], result["pivot"]
+        anchor = None if pivot is None else (pivot - lo) / (hi - lo)
+        return [
+            (lo + x * (hi - lo), anchored_curve_position(self.custom_curve, anchor, x, y))
+            for x, y in self.custom_curve
+        ]
+
     def add_curve_point(self, value, colour):
         if not self.last_analysis or len(self.custom_curve) >= 64:
             return
@@ -328,14 +351,16 @@ class StretchControlsMixin(PolygonAreaMixin):
         if colour >= 0.96:
             self.move_curve_point(len(self.custom_curve) - 1, value, 1)
             return
-        lo, hi = self.last_analysis["minimum"], self.last_analysis["maximum"]
+        lo, hi, pivot = self.curve_bounds()
         x = (value - lo) / (hi - lo)
+        anchor = None if pivot is None else (pivot - lo) / (hi - lo)
         index = bisect.bisect_left([p[0] for p in self.custom_curve], x)
         if not 0 < index < len(self.custom_curve):
             return
         a, b = self.custom_curve[index - 1], self.custom_curve[index]
         if min(x - a[0], b[0] - x) < 1e-7:
             return
+        colour = anchored_curve_position(self.custom_curve, anchor, x, colour, inverse=True)
         colour = max(a[1], min(b[1], colour))
         self.custom_curve.insert(index, (x, colour))
         self.histogram_label.selected = index
@@ -344,7 +369,7 @@ class StretchControlsMixin(PolygonAreaMixin):
     def move_curve_point(self, index, value, colour):
         if not self.last_analysis or not 0 <= index < len(self.custom_curve):
             return
-        lo, hi = self.last_analysis["minimum"], self.last_analysis["maximum"]
+        lo, hi, pivot = self.curve_bounds()
         eps = (hi - lo) * 1e-7
         if index in (0, len(self.custom_curve) - 1):
             absolute = [(lo + x * (hi - lo), y) for x, y in self.custom_curve]
@@ -369,14 +394,12 @@ class StretchControlsMixin(PolygonAreaMixin):
                         widget.setValue(new_value)
                 with QSignalBlocker(self.manual_check):
                     self.manual_check.setChecked(True)
-                from .plugin import HISTOGRAM_BINS, sampled_histogram
-
                 self.last_analysis = dict(
                     self.last_analysis,
                     minimum=lo,
                     maximum=hi,
                     counts=sampled_histogram(
-                        self.last_analysis["sorted_samples"], lo, hi, HISTOGRAM_BINS
+                        self.last_analysis["sorted_samples"], lo, hi, len(self.last_analysis["counts"])
                     ),
                 )
             finally:
@@ -390,6 +413,8 @@ class StretchControlsMixin(PolygonAreaMixin):
             x = max(
                 previous[0] + 1e-7, min(next_point[0] - 1e-7, (value - lo) / (hi - lo))
             )
+            anchor = None if pivot is None else (pivot - lo) / (hi - lo)
+            colour = anchored_curve_position(self.custom_curve, anchor, x, colour, inverse=True)
             y = max(previous[1], min(next_point[1], colour))
             self.custom_curve[index] = (x, y)
         validate_curve(self.custom_curve)
@@ -404,13 +429,12 @@ class StretchControlsMixin(PolygonAreaMixin):
     def edit_curve_point(self, index):
         if not self.last_analysis or not 0 <= index < len(self.custom_curve):
             return
-        lo, hi = self.last_analysis["minimum"], self.last_analysis["maximum"]
-        x, y = self.custom_curve[index]
+        value, y = self.histogram_label.controls[index]
         value, ok = QInputDialog.getDouble(
             self,
             self.t("edit_curve"),
             self.t("input_value"),
-            lo + x * (hi - lo),
+            value,
             -1e100,
             1e100,
             8,
@@ -449,7 +473,8 @@ class StretchControlsMixin(PolygonAreaMixin):
             "sigma": self.sigma_spin.value(),
             "shift_log": self.log_shift.isChecked(),
             "compact_legend": self.compact_legend_check.isChecked(),
-            "dynamic_follow": self.extent_combo.currentData() == "follow",
+            **self.science_settings(),
+            "dynamic_follow": self.extent_combo.currentData() == "follow" and not self.uses_shared_range(),
             "palette": [
                 [x, colour.name(QColor.NameFormat.HexArgb)] for x, colour in self.active_stops()
             ],
@@ -459,111 +484,104 @@ class StretchControlsMixin(PolygonAreaMixin):
         return result_style_state(self.style_parameters(), result)
 
     def restore_stretch_style(self, layer):
-        from qgis.PyQt.QtGui import QColor
-
         raw = layer.customProperty("georamp/stretch", "")
         if not raw:
             return False
         try:
             state = json.loads(raw)
-            if state.get("format") != "georamp-stretch" or state.get("version") != 1:
+            if (not isinstance(state, dict) or state.get("format") != "georamp-stretch"
+                    or state.get("version") != 1):
                 return False
-            points = validate_curve(state["curve"])
-            lo, hi = float(state["minimum"]), float(state["maximum"])
-            if not math.isfinite(hi - lo) or hi <= lo:
-                return False
-            palette = [(float(x), QColor(colour)) for x, colour in state["palette"]]
-            if len(palette) < 2 or any(not c.isValid() for _, c in palette):
-                return False
-            widgets = (
-                self.method_combo,
-                self.manual_check,
-                self.minimum_spin,
-                self.maximum_spin,
-                self.render_combo,
-                self.zones_spin,
-                self.band_spin,
-                self.sigma_spin,
-                self.log_shift,
-                self.reverse_check,
-                self.extent_combo,
-                self.edit_curve_check,
-                self.percentile_check,
-                self.low_percentile_spin,
-                self.high_percentile_spin,
-            )
-            blockers = [QSignalBlocker(widget) for widget in widgets]
-            self._stretch_updating = True
-            try:
-                self.custom_curve = points
-                self._base_method = state.get("base_method", "linear")
-                self.method_combo.setCurrentIndex(
-                    max(0, self.method_combo.findData(state["method"]))
-                )
-                self.render_combo.setCurrentIndex(
-                    max(0, self.render_combo.findData(state["render"]))
-                )
-                self.zones_spin.setValue(int(state["bins"]))
-                self.band_spin.setValue(int(state["band"]))
-                layer.dataProvider().setUserNoDataValue(
-                    int(state["band"]),
-                    [
-                        QgsRasterRange(float(low), float(high))
-                        for low, high in state.get("user_nodata", [])
-                    ],
-                )
-                layer.dataProvider().setUseSourceNoDataValue(
-                    int(state["band"]), bool(state.get("use_source_nodata", True))
-                )
-                self.sigma_spin.setValue(float(state["sigma"]))
-                self.log_shift.setChecked(bool(state["shift_log"]))
-                watching = layer.id() in self.follow_manager.layers
-                self.manual_check.setChecked(
-                    state.get("manual", True) if watching else True
-                )
-                self.percentile_check.setChecked(state.get("percentiles", False))
-                self.low_percentile_spin.setValue(float(state.get("low_percentile", 2)))
-                self.high_percentile_spin.setValue(
-                    float(state.get("high_percentile", 98))
-                )
-                self.minimum_spin.setValue(lo)
-                self.maximum_spin.setValue(hi)
-                self.reverse_check.setChecked(False)
-                self.palette_stops = palette
-                self.custom_palette_stops = palette
-                self.custom_palette_name = "QML"
-                self.refresh_palette_list("custom")
-                self.palette_stops = palette
-                self.extent_combo.setCurrentIndex(0)
-                if state.get("area_wkb_hex") and state.get("scope") == "polygon":
-                    self._drawn_polygon = (
-                        bytes.fromhex(state["area_wkb_hex"]),
-                        QgsCoordinateReferenceSystem(state["crs"]),
-                    )
-                    self.extent_combo.setCurrentIndex(
-                        self.extent_combo.findData("polygon")
-                    )
-                    self.area_status.setText(self.t("area_drawn"))
-                elif state.get("scope") == "follow" and watching:
-                    self.extent_combo.setCurrentIndex(
-                        self.extent_combo.findData("follow")
-                    )
-                elif state.get("sample_extent") and state.get("scope") != "whole":
-                    self._frozen_extent = (
-                        QgsRectangle(*state["sample_extent"]),
-                        QgsCoordinateReferenceSystem(state["crs"]),
-                    )
-                    self.extent_combo.setCurrentIndex(
-                        self.extent_combo.findData("canvas")
-                    )
-                self.edit_curve_check.setChecked(state["method"] == "custom")
-                self.histogram_label.editable = state["method"] == "custom"
-            finally:
-                self._stretch_updating = False
-                del blockers
-            self.update_controls()
-            self.update_extent_widgets()
-            self.update_ramp_preview()
+            self.restore_stretch_parameters(state, "QML", layer)
             return True
         except (ValueError, TypeError, KeyError, IndexError):
             return False
+
+    def restore_stretch_parameters(self, state, palette_name, layer=None):
+        points = validate_curve(state["curve"])
+        lo, hi = float(state["minimum"]), float(state["maximum"])
+        palette = [(float(x), QColor(colour)) for x, colour in state["palette"]]
+        method, render = state["method"], state["render"]
+        bins, band = int(state["bins"]), int(state["band"])
+        sigma = float(state["sigma"])
+        low_percentile = float(state.get("low_percentile", 2))
+        high_percentile = float(state.get("high_percentile", 98))
+        if (not all(map(math.isfinite, (lo, hi, sigma, low_percentile, high_percentile)))
+                or ((layer is not None or state.get("manual")) and hi <= lo)
+                or not 2 <= bins <= 255 or band < 1
+                or self.method_combo.findData(method) < 0 or self.render_combo.findData(render) < 0
+                or len(palette) < 2 or any(not 0 <= x <= 1 or not c.isValid() for x, c in palette)
+                or any(a[0] >= b[0] for a, b in pairwise(palette))):
+            raise ValueError(self.t("preset_invalid"))
+
+        widgets = (
+            self.method_combo, self.manual_check, self.minimum_spin, self.maximum_spin,
+            self.render_combo, self.zones_spin, self.band_spin, self.sigma_spin,
+            self.log_shift, self.reverse_check, self.extent_combo, self.edit_curve_check,
+            self.percentile_check, self.low_percentile_spin, self.high_percentile_spin,
+            self.compact_legend_check, self.palette_search, self.category_combo,
+            *self.science_widgets(),
+        )
+        blockers = [QSignalBlocker(widget) for widget in widgets]
+        self._stretch_updating = True
+        try:
+            self.restore_science_settings(state)
+            self.custom_curve = points
+            self._base_method = state.get("base_method", "linear")
+            self.method_combo.setCurrentIndex(self.method_combo.findData(method))
+            self.render_combo.setCurrentIndex(self.render_combo.findData(render))
+            self.compact_legend_check.setChecked(
+                render == "continuous" and state.get("compact_legend", False)
+            )
+            self.zones_spin.setValue(bins)
+            self.band_spin.setValue(band)
+            self.sigma_spin.setValue(sigma)
+            self.log_shift.setChecked(bool(state["shift_log"]))
+            self.manual_check.setChecked(state.get("manual", False))
+            self.percentile_check.setChecked(state.get("percentiles", False))
+            self.low_percentile_spin.setValue(low_percentile)
+            self.high_percentile_spin.setValue(high_percentile)
+            self.minimum_spin.setValue(lo)
+            self.maximum_spin.setValue(hi)
+            self.reverse_check.setChecked(False)
+            self.custom_palette_stops = palette
+            self.custom_palette_path = None
+            self.custom_palette_name = palette_name
+            self.palette_search.clear()
+            self.category_combo.setCurrentIndex(self.category_combo.findData("all"))
+            self.refresh_palette_list("custom")
+            self.edit_curve_check.setChecked(method == "custom")
+            self.histogram_label.editable = method == "custom"
+            if layer is not None:
+                self.restore_style_source(layer, state, band)
+        finally:
+            self._stretch_updating = False
+            del blockers
+        self.update_controls()
+        self.update_extent_widgets()
+        self.update_ramp_preview()
+
+    def restore_style_source(self, layer, state, band):
+        provider = layer.dataProvider()
+        provider.setUserNoDataValue(
+            band, [QgsRasterRange(float(low), float(high))
+                   for low, high in state.get("user_nodata", [])],
+        )
+        provider.setUseSourceNoDataValue(band, bool(state.get("use_source_nodata", True)))
+        watching = layer.id() in self.follow_manager.layers
+        if not watching:
+            self.manual_check.setChecked(True)
+        self.extent_combo.setCurrentIndex(0)
+        if state.get("area_wkb_hex") and state.get("scope") == "polygon":
+            self._drawn_polygon = (
+                bytes.fromhex(state["area_wkb_hex"]), QgsCoordinateReferenceSystem(state["crs"]),
+            )
+            self.extent_combo.setCurrentIndex(self.extent_combo.findData("polygon"))
+            self.area_status.setText(self.t("area_drawn"))
+        elif state.get("scope") == "follow" and watching:
+            self.extent_combo.setCurrentIndex(self.extent_combo.findData("follow"))
+        elif state.get("sample_extent") and state.get("scope") != "whole":
+            self._frozen_extent = (
+                QgsRectangle(*state["sample_extent"]), QgsCoordinateReferenceSystem(state["crs"]),
+            )
+            self.extent_combo.setCurrentIndex(self.extent_combo.findData("canvas"))

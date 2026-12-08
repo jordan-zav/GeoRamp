@@ -9,6 +9,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 faulthandler.enable()
 parser = argparse.ArgumentParser(description=__doc__)
@@ -49,7 +50,14 @@ from qgis.gui import QgsMapCanvas
 from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont, QFontDatabase, QMouseEvent
 from qgis.PyQt.QtTest import QTest
-from qgis.PyQt.QtWidgets import QApplication, QDoubleSpinBox, QMainWindow, QMessageBox
+from qgis.PyQt.QtWidgets import (
+    QApplication,
+    QDoubleSpinBox,
+    QFileDialog,
+    QInputDialog,
+    QMainWindow,
+    QMessageBox,
+)
 
 gdal.UseExceptions()
 osr.UseExceptions()
@@ -540,7 +548,9 @@ dialog.extent_widget.setOutputExtentFromUser(custom, layer.crs())
 settled()
 dialog.custom_curve = [(0.0, 0.0), (0.22, 0.55), (0.68, 0.85), (1.0, 1.0)]
 dialog.refresh_curve_preview()
-images = Path(__file__).resolve().parents[1] / "assets/screenshots"
+images = Path(os.environ["GEORAMP_SMOKE_SCREENSHOTS"]) if "GEORAMP_SMOKE_SCREENSHOTS" in os.environ else (
+    Path(__file__).resolve().parents[1] / "assets/screenshots"
+)
 images.mkdir(parents=True, exist_ok=True)
 dialog.tabs.setCurrentIndex(0)
 dialog.viewer_canvas.refresh()
@@ -562,6 +572,114 @@ dialog.language_combo.setCurrentIndex(dialog.language_combo.findData("es"))
 assert dialog.edit_curve_check.text() == "Editar curva de estiramiento"
 dialog.language_combo.setCurrentIndex(dialog.language_combo.findData("en"))
 
+# Pool a second raster with a disjoint range and its own user NoData.
+magnetic_source = session / "magnetic.tif"
+ds = gdal.GetDriverByName("GTiff").Create(str(magnetic_source), 8, 8, 1, gdal.GDT_Float32)
+ds.SetProjection(crs_osr.ExportToWkt())
+ds.SetGeoTransform((400000, 10, 0, 8601920, 0, -10))
+ds.GetRasterBand(1).WriteArray(np.linspace(-300, -10, 64).reshape(8, 8))
+ds = None
+magnetic = QgsRasterLayer(str(magnetic_source), "Magnetic anomaly", "gdal")
+magnetic_id = magnetic.id()
+project.addMapLayer(magnetic)
+magnetic.dataProvider().setUserNoDataValue(1, [QgsRasterRange(-300, -295)])
+dialog.refresh_layers()
+dialog.multi_check.setChecked(True)
+app.processEvents()
+dialog.multi_menu.hide()
+dialog.set_multi_layer_selection([layer.id(), magnetic_id])
+dialog.multi_selection_changed()
+dialog.manual_check.setChecked(False)
+dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("whole"))
+dialog.shared_range_check.setChecked(True)
+dialog.method_combo.setCurrentIndex(dialog.method_combo.findData("symlog"))
+dialog.pivot_enabled_check.setChecked(True)
+dialog.pivot_mode_combo.setCurrentIndex(dialog.pivot_mode_combo.findData("asymmetric"))
+dialog.linthresh_spin.setValue(1e-20)
+assert dialog.linthresh_spin.value() == 1e-20
+dialog.linthresh_spin.setValue(2.5)
+dialog.gamma_spin.setValue(1.25)
+dialog.zones_spin.setValue(12)
+dialog.legend_decimals_spin.setValue(2)
+dialog.legend_scientific_check.setChecked(True)
+dialog.legend_unit_edit.setText("nT")
+dialog.legend_range_check.setChecked(True)
+dialog.palette_search.clear()
+dialog.category_combo.setCurrentIndex(dialog.category_combo.findData("all"))
+dialog.palette_combo.setCurrentIndex(dialog.palette_combo.findData("blue_white_red"))
+dialog.render_combo.setCurrentIndex(dialog.render_combo.findData("continuous"))
+dialog.compact_legend_check.setChecked(True)
+dialog.preview()
+settled()
+assert dialog.last_analysis["minimum"] < -250 < 0 < dialog.last_analysis["maximum"]
+assert len(dialog.last_analysis["shared_layers"]) == 2
+assert sum(dialog.last_analysis["counts"]) == dialog.last_analysis["sample_count"]
+dialog.apply()
+settled()
+primary_state = json.loads(layer.customProperty("georamp/stretch"))
+secondary_state = json.loads(magnetic.customProperty("georamp/stretch"))
+assert primary_state["user_nodata"] != secondary_state["user_nodata"]
+assert primary_state["minimum"] == secondary_state["minimum"]
+assert primary_state["maximum"] == secondary_state["maximum"]
+for value in [-400, -20, 0, 350, 900]:
+    assert (layer.renderer().shader().rasterShaderFunction().shade(value) ==
+            magnetic.renderer().shader().rasterShaderFunction().shade(value))
+assert layer.renderer().shader().rasterShaderFunction().shade(0) == (True, 247, 247, 247, 255)
+assert layer.renderer().shader().rasterShaderFunction().legendSettings().minimumLabel().endswith(" nT")
+print("PASS combined histogram and identical native colour mapping with per-layer NoData", flush=True)
+
+dialog.compact_legend_check.setChecked(False)
+dialog.render_combo.setCurrentIndex(dialog.render_combo.findData("discrete"))
+dialog.apply()
+settled()
+ramp_items = layer.renderer().shader().rasterShaderFunction().colorRampItemList()
+assert any(" - 0.00e+00 nT" in item.label for item in ramp_items)
+assert layer.renderer().shader().rasterShaderFunction().shade(0) == (True, 247, 247, 247, 255)
+science_qml = session / "science.qml"
+message, ok = layer.saveNamedStyle(str(science_qml))
+assert ok, message
+message, ok = restored.loadNamedStyle(str(science_qml))
+assert ok, message
+assert dialog.restore_stretch_style(restored)
+assert dialog.shared_range_check.isChecked() and dialog.legend_range_check.isChecked()
+assert dialog.science_settings() == {
+    "pivot_enabled": True, "pivot_value": 0.0, "pivot_mode": "asymmetric",
+    "linthresh": 2.5, "gamma": 1.25, "shared_range": True, "legend_decimals": 2,
+    "legend_scientific": True, "legend_unit": "nT", "legend_range_labels": True,
+}
+assert restored.renderer().shader().rasterShaderFunction().shade(0) == (True, 247, 247, 247, 255)
+
+# Exercise the dialog's named preset and export handlers without modal prompts.
+dialog.settings.setValue("georamp/preset_directory", str(session / "presets"))
+with (
+    patch.object(QInputDialog, "getText", return_value=("Magnetic", True)),
+    patch.object(QInputDialog, "getItem", return_value=("Magnetic", True)),
+    patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes),
+):
+    dialog.save_preset_button.click()
+    dialog.method_combo.setCurrentIndex(dialog.method_combo.findData("gamma"))
+    dialog.gamma_spin.setValue(0.5)
+    dialog.load_preset_button.click()
+    assert dialog.method_combo.currentData() == "symlog" and dialog.gamma_spin.value() == 1.25
+    dialog.delete_preset_button.click()
+    assert dialog.preset_store().list() == []
+colour_file = session / "magnetic.clr"
+with patch.object(QFileDialog, "getSaveFileName", return_value=(str(colour_file), "RGBA (*.clr)")):
+    dialog.export_table_button.click()
+    settled()
+assert colour_file.is_file() and "nT" in colour_file.read_text()
+assert gdal.DEMProcessing(
+    "", str(magnetic_source), "color-relief", colorFilename=str(colour_file),
+    format="MEM", addAlpha=True,
+).RasterCount == 4
+dialog.language_combo.setCurrentIndex(dialog.language_combo.findData("es"))
+assert dialog.export_table_button.text() == "Exportar tabla…"
+dialog.language_combo.setCurrentIndex(dialog.language_combo.findData("en"))
+print("PASS science QML round trip, discrete legend, presets, GDAL export and EN/ES", flush=True)
+
+dialog.multi_check.setChecked(False)
+project.removeMapLayer(magnetic_id)
+magnetic = None
 dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("follow"))
 dialog.start_live_preview()
 plugin.unload()

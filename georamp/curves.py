@@ -37,6 +37,24 @@ def curve_value(points, x):
     return b + (x - a) / (c - a) * (d - b)
 
 
+def anchored_curve_position(points, pivot, x, position, *, inverse=False):
+    """Convert a raw control's colour position to or from its anchored position."""
+    if pivot is None:
+        return position
+    at_pivot = curve_value(points, pivot)
+    if x == pivot:
+        return at_pivot if inverse else 0.5
+    start, end, offset = (0, at_pivot, 0) if x < pivot else (at_pivot, 1, 0.5)
+    if inverse:
+        fraction = min(1, max(0, 2 * (position - offset)))
+        return start + fraction * (end - start)
+    if start == end:
+        fraction = x / pivot if x < pivot else (x - pivot) / (1 - pivot)
+    else:
+        fraction = (position - start) / (end - start)
+    return offset + 0.5 * fraction
+
+
 def curve_quantiles(points, positions):
     """Inverse transfer for discrete class upper bounds, including flat spans."""
     points = validate_curve(points)
