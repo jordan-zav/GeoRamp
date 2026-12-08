@@ -48,10 +48,11 @@ from qgis.core import (
 )
 from qgis.gui import QgsMapCanvas
 from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
-from qgis.PyQt.QtGui import QColor, QFont, QFontDatabase, QMouseEvent
+from qgis.PyQt.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter
 from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import (
     QApplication,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QInputDialog,
@@ -74,6 +75,14 @@ QMessageBox.warning = lambda *args: warnings.append(str(args[-1]))
 QMessageBox.information = lambda *args: None
 from georamp import classFactory
 from georamp.curves import validate_curve
+from georamp.cvd import simulate_rgb
+from georamp.dock import DOCK_SETTING
+from georamp.sunshade import (
+    PARAMS_PROPERTY,
+    apply_sunshade_companion,
+    is_sunshade_companion,
+    sunshade_companion,
+)
 
 source = session / "synthetic_dem.tif"
 y, x = np.mgrid[:192, :256]
@@ -138,6 +147,12 @@ class Interface:
 
     def removePluginRasterMenu(self, *args):
         pass
+
+    def addDockWidget(self, area, dock):
+        self.window.addDockWidget(area, dock)
+
+    def removeDockWidget(self, dock):
+        self.window.removeDockWidget(dock)
 
     def addToolBarIcon(self, *args):
         pass
@@ -548,8 +563,10 @@ dialog.extent_widget.setOutputExtentFromUser(custom, layer.crs())
 settled()
 dialog.custom_curve = [(0.0, 0.0), (0.22, 0.55), (0.68, 0.85), (1.0, 1.0)]
 dialog.refresh_curve_preview()
-images = Path(os.environ["GEORAMP_SMOKE_SCREENSHOTS"]) if "GEORAMP_SMOKE_SCREENSHOTS" in os.environ else (
-    Path(__file__).resolve().parents[1] / "assets/screenshots"
+images = (
+    Path(os.environ["GEORAMP_SMOKE_SCREENSHOTS"])
+    if "GEORAMP_SMOKE_SCREENSHOTS" in os.environ
+    else session / "screenshots"
 )
 images.mkdir(parents=True, exist_ok=True)
 dialog.tabs.setCurrentIndex(0)
@@ -680,6 +697,117 @@ print("PASS science QML round trip, discrete legend, presets, GDAL export and EN
 dialog.multi_check.setChecked(False)
 project.removeMapLayer(magnetic_id)
 magnetic = None
+
+
+def shader_colours(raster):
+    return [
+        item.color.getRgb() for item in raster.renderer().shader().rasterShaderFunction().colorRampItemList()
+    ]
+
+
+dialog.layer_combo.setCurrentIndex(dialog.layer_combo.findData(layer.id()))
+dialog.multi_check.setChecked(False)
+dialog.render_combo.setCurrentIndex(dialog.render_combo.findData("continuous"))
+settled()
+original = dialog._live_calculated
+normal_colours = shader_colours(dialog.preview_layer)
+source_renderer = layer.renderer()
+active_stops = dialog.active_stops()
+mode = "deuteranopia"
+dialog.cvd_combo.setCurrentIndex(dialog.cvd_combo.findData(mode))
+assert shader_colours(dialog.preview_layer) == [
+    (*simulate_rgb(*rgb[:3], mode), rgb[3]) for rgb in normal_colours
+]
+assert layer.renderer() is source_renderer
+assert dialog.active_stops() == active_stops
+assert "CVD-friendly" in next(
+    dialog.palette_gallery.item(i).toolTip() for i in range(dialog.palette_gallery.count())
+    if dialog.palette_gallery.item(i).text() == "Viridis"
+)
+dialog.apply_result(original)
+assert shader_colours(layer) == normal_colours
+dialog.cvd_combo.setCurrentIndex(dialog.cvd_combo.findData("normal"))
+assert shader_colours(dialog.preview_layer) == normal_colours
+print("PASS CVD gallery, live shader and original colours on Apply", flush=True)
+
+root = project.layerTreeRoot()
+source_node = root.findLayer(layer.id())
+group = root.addGroup("Shading test")
+group.addGroup("Nested").insertChildNode(0, source_node.clone())
+source_node.parent().removeChildNode(source_node)
+source_node = root.findLayer(layer.id())
+group = source_node.parent()
+root.setCustomLayerOrder(root.layerOrder())
+root.setHasCustomLayerOrder(True)
+controls = dialog.sunshade_controls
+controls.header.click()
+controls.apply_button.click()
+shade = sunshade_companion(layer, project)
+assert shade and is_sunshade_companion(shade)
+assert shade.renderer().type() == "hillshade"
+assert shade.renderer().azimuth() == 315 and shade.renderer().altitude() == 45
+assert shade.renderer().opacity() == 0.45 and shade.renderer().zFactor() == 1.0
+assert shade.blendMode() == QPainter.CompositionMode.CompositionMode_Multiply
+assert shade.dataProvider().userNoDataValues(dialog.band_spin.value())
+assert group.children()[:2] == [root.findLayer(shade.id()), source_node]
+order = root.customLayerOrder()
+assert order[order.index(layer) - 1] == shade
+shade_id = shade.id()
+shade_node = root.findLayer(shade_id)
+root.insertChildNode(0, shade_node.clone())
+shade_node.parent().removeChildNode(shade_node)
+controls.spins["azimuth"].setValue(270)
+controls.spins["altitude"].setValue(35)
+controls.spins["z_factor"].setValue(2)
+controls.spins["opacity"].setValue(0.7)
+controls.multi.setChecked(True)
+dialog.band_spin.setValue(2)
+controls.apply_button.click()
+assert shade.id() == shade_id == sunshade_companion(layer, project).id()
+assert group.children()[:2] == [root.findLayer(shade_id), source_node]
+assert shade.renderer().azimuth() == 270 and shade.renderer().altitude() == 35
+assert shade.renderer().zFactor() == 2 and shade.renderer().opacity() == 0.7
+assert shade.renderer().multiDirectional() and shade.renderer().usesBands() == [2]
+assert shade.customProperty(PARAMS_PROPERTY)["band"] == 2
+assert not shade.customProperty("georamp/stretch", "")
+assert shader_colours(layer) == normal_colours
+dialog.refresh_layers()
+assert dialog.layer_combo.findData(shade_id) == -1
+
+saved_path = str(session / "shading.qgs")
+assert project.write(saved_path)
+round_trip = QgsProject()
+assert round_trip.read(saved_path)
+saved_source = round_trip.mapLayer(layer.id())
+saved_shade = sunshade_companion(saved_source, round_trip)
+assert saved_shade.id() == shade_id and saved_shade.customProperty(PARAMS_PROPERTY)["band"] == 2
+assert apply_sunshade_companion(saved_source, round_trip, {"band": 2}).id() == shade_id
+round_trip.clear()
+controls.remove_button.click()
+assert project.mapLayer(shade_id) is None
+assert sunshade_companion(layer, project) is None
+print("PASS hillshade renderer, Multiply, layer order, update, project round trip and removal", flush=True)
+
+plugin.dock_toggle.setChecked(True)
+app.processEvents()
+assert plugin.dialog is dialog and plugin.dock.isVisible() and dialog.isVisible()
+assert not dialog.isWindow()
+assert iface.window.dockWidgetArea(plugin.dock) == Qt.DockWidgetArea.RightDockWidgetArea
+assert QgsSettings().value(DOCK_SETTING, False, type=bool)
+iface.window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, plugin.dock)
+dialog.buttons.button(QDialogButtonBox.StandardButton.Close).click()
+assert not plugin.dock.isVisible() and dialog._closed
+plugin.run()
+assert dialog.isVisible() and plugin.dock.isVisible()
+plugin.dock.close()
+assert dialog._closed and not dialog.isVisible()
+plugin.dock_toggle.setChecked(False)
+assert dialog.isWindow() and dialog.isVisible() and plugin.dialog is dialog
+assert not QgsSettings().value(DOCK_SETTING, True, type=bool)
+plugin.dock_toggle.setChecked(True)
+assert iface.window.dockWidgetArea(plugin.dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+assert dialog.isVisible()
+print("PASS dock toggle, left/right placement, close/reopen, retained UI and settings", flush=True)
 dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("follow"))
 dialog.start_live_preview()
 plugin.unload()
