@@ -33,7 +33,8 @@ for name, module in (('QtCore', core), ('QtGui', QtGui), ('QtWidgets', QtWidgets
 
 owners = {'Qt': QtCore.Qt}
 for module in (QtGui, QtWidgets):
-    for name in ('QPainter', 'QColor', 'QAbstractItemView', 'QListWidget', 'QFrame', 'QDialogButtonBox'):
+    for name in ('QPainter', 'QColor', 'QAbstractItemView', 'QListWidget', 'QFrame', 'QDialogButtonBox',
+                 'QDockWidget', 'QHBoxLayout', 'QVBoxLayout'):
         if hasattr(module, name):
             owners[name] = getattr(module, name)
 
@@ -57,6 +58,7 @@ for path in (ROOT / 'georamp').glob('*.py'):
             checked += 1
 
 from georamp.curve_editor import CurveHistogram
+from georamp.dock import GeoRampDockWidget
 from georamp.qt_compat import QAction
 
 app = QtWidgets.QApplication([])
@@ -89,5 +91,43 @@ assert action.text() == 'GeoRamp'
 widget.close()
 widget.deleteLater()
 app.processEvents()
+class DockDialog(QtWidgets.QDialog):
+    def set_dock_layout(self, docked):
+        self.docked = docked
+
+
+class DockInterface:
+    def __init__(self, window):
+        self.window = window
+
+    def mainWindow(self):
+        return self.window
+
+    def addDockWidget(self, area, dock):
+        self.window.addDockWidget(area, dock)
+
+    def removeDockWidget(self, dock):
+        self.window.removeDockWidget(dock)
+
+
+main = QtWidgets.QMainWindow()
+iface = DockInterface(main)
+dialog = DockDialog(main)
+dialog.floating_flags = dialog.windowFlags()
+dock = GeoRampDockWidget(iface)
+dock.attach(dialog)
+main.show()
+dock.show()
+dialog.show()
+app.processEvents()
+assert dialog.docked and dialog.isVisible() and not dialog.isWindow()
+assert main.dockWidgetArea(dock) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
+dock.close()
+assert not dialog.isVisible()
+dock.detach()
+dialog.show()
+assert not dialog.docked and dialog.isWindow()
+dialog.close()
+main.close()
 print(json.dumps({'status': 'passed', 'binding': binding, 'qt_version': QtCore.qVersion(),
-                  'qt_attributes_checked': checked, 'checks': ['paint', 'double_click_add', 'keyboard_move', 'edit', 'delete', 'QAction']}))
+                  'qt_attributes_checked': checked, 'checks': ['paint', 'double_click_add', 'keyboard_move', 'edit', 'delete', 'QAction', 'dock_attach_close_detach']}))

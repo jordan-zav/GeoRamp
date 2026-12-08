@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_no_unscoped_qt_or_qgis_enums_return():
     owners = {'Qt', 'QPainter', 'QColor', 'QAbstractItemView', 'QListWidget',
               'QFrame', 'QDialogButtonBox', 'QgsWkbTypes', 'QgsMapLayerProxyModel',
-              'QgsColorRampShader', 'Qgis'}
+              'QgsColorRampShader', 'Qgis', 'QDockWidget', 'QHBoxLayout', 'QVBoxLayout'}
     # Methods and non-enum nested types are intentionally allowed.
     types = {'ColorRampItem'}
     errors = []
@@ -27,7 +27,8 @@ def test_no_unscoped_qt_or_qgis_enums_return():
                 'WindowModality', 'FocusPolicy', 'BrushStyle', 'PenStyle', 'RenderHint',
                 'NameFormat', 'SelectionMode', 'EditTrigger', 'ViewMode', 'ResizeMode',
                 'Movement', 'Shape', 'StandardButton', 'ButtonRole', 'GeometryType',
-                'Filter', 'Type', 'MessageLevel',
+                'Filter', 'Type', 'MessageLevel', 'CompositionMode', 'ArrowType',
+                'DockWidgetArea', 'ToolButtonStyle', 'DockWidgetFeature', 'Direction',
             }
             is_enum_like = node.attr.startswith('Key_') or (
                 node.attr[0].isupper() and node.attr not in types

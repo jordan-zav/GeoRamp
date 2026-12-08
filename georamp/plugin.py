@@ -56,12 +56,20 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from .curve_editor import CurveHistogram
+from .cvd import PREVIEW_MODES
+from .cvd_ui import TEXT as CVD_TEXT
+from .cvd_ui import gallery_tooltip, preview_calculation, preview_stops
 from .distributions import percentile_range
+from .dock import DOCK_SETTING, GeoRampDockWidget, dock_action
+from .dock import TEXT as DOCK_TEXT
 from .follow import CanvasFollowManager
 from .qt_compat import QAction
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
 from .styling import apply_style, calculate_style
 from .styling import create_renderer as build_renderer
+from .sunshade import is_sunshade_companion
+from .sunshade_ui import TEXT as SUNSHADE_TEXT
+from .sunshade_ui import SunshadeControls
 
 SAMPLE_GRID_SIZE = 512
 HISTOGRAM_BINS = 256
@@ -338,8 +346,9 @@ TEXT = {
 }
 
 
-for _language, _translations in TRANSLATIONS.items():
-    TEXT[_language].update(_translations)
+for _translations in (TRANSLATIONS, CVD_TEXT, DOCK_TEXT, SUNSHADE_TEXT):
+    for _language, _labels in _translations.items():
+        TEXT[_language].update(_labels)
 
 
 def make_palette(colours):
@@ -589,6 +598,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.last_analysis = None
         self.preview_layer = None
         self.preview_source_key = None
+        self._live_calculated = None
         self.live_restart = False
         self.queued_action = None
         self.multi_apply_queue = []
@@ -604,9 +614,10 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.init_stretch_state()
 
         self.setWindowTitle(self.t("window_title"))
-        self.setWindowFlags(
+        self.floating_flags = (
             self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint | Qt.WindowType.WindowSystemMenuHint
         )
+        self.setWindowFlags(self.floating_flags)
         self.resize(1380, 700)
         self.setMinimumSize(1050, 580)
 
@@ -681,6 +692,9 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.palette_combo.setIconSize(QSize(150, 18))
         self.palette_combo.hide()
         self.palette_search, self.category_combo = QLineEdit(), QComboBox()
+        self.cvd_combo = QComboBox()
+        for mode in PREVIEW_MODES:
+            self.cvd_combo.addItem(self.t(f"cvd_{mode}"), mode)
         self.palette_gallery = QListWidget()
         self.palette_gallery.setViewMode(QListWidget.ViewMode.IconMode)
         self.palette_gallery.setResizeMode(QListWidget.ResizeMode.Adjust)
@@ -722,6 +736,8 @@ class ColourDialog(StretchControlsMixin, QDialog):
         ramp_form = QFormLayout()
         self.add_row(ramp_form, "palette_search", self.palette_search)
         self.add_row(ramp_form, "palette_category", self.category_combo)
+        self.add_row(ramp_form, "cvd_preview", self.cvd_combo)
+        self.cvd_combo.currentIndexChanged.connect(self.update_cvd_preview)
         ramp_form.addRow(ramp_row)
         self.ramp_preview = QLabel()
         self.ramp_preview.setFixedHeight(28)
@@ -797,15 +813,17 @@ class ColourDialog(StretchControlsMixin, QDialog):
         left_column.addWidget(self.ramp_group, 1)
         right_column.addWidget(self.method_group)
         right_column.addWidget(self.limits_group)
+        self.sunshade_controls = SunshadeControls(self)
+        right_column.addWidget(self.sunshade_controls)
         right_column.addStretch()
 
-        columns = QHBoxLayout()
-        columns.addLayout(left_column, 1)
-        columns.addLayout(right_column, 1)
+        self.columns = QHBoxLayout()
+        self.columns.addLayout(left_column, 1)
+        self.columns.addLayout(right_column, 1)
 
         config = QVBoxLayout()
         config.addWidget(self.plugin_group)
-        config.addLayout(columns, 1)
+        config.addLayout(self.columns, 1)
         controls_widget = QWidget()
         controls_widget.setLayout(config)
 
@@ -824,13 +842,13 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.viewer_group.setLayout(viewer_layout)
 
         config_page = QWidget()
-        config_page_layout = QHBoxLayout(config_page)
+        self.config_page_layout = QHBoxLayout(config_page)
         self.controls_scroll = QScrollArea()
         self.controls_scroll.setWidgetResizable(True)
         self.controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.controls_scroll.setWidget(controls_widget)
-        config_page_layout.addWidget(self.controls_scroll, 2)
-        config_page_layout.addWidget(self.viewer_group, 1)
+        self.config_page_layout.addWidget(self.controls_scroll, 2)
+        self.config_page_layout.addWidget(self.viewer_group, 1)
 
         self.stats_label = QLabel()
         self.stats_label.setWordWrap(True)
@@ -900,6 +918,12 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.update_ramp_preview()
         self.connect_live_signals()
         QTimer.singleShot(0, self.queue_live_analysis)
+
+    def set_dock_layout(self, docked):
+        direction = QVBoxLayout.Direction.TopToBottom if docked else QHBoxLayout.Direction.LeftToRight
+        self.columns.setDirection(direction)
+        self.config_page_layout.setDirection(direction)
+        self.setMinimumSize(*((0, 0) if docked else (1050, 580)))
 
     def t(self, key):
         return TEXT.get(self.language, TEXT["es"]).get(key, key)
@@ -1094,6 +1118,9 @@ class ColourDialog(StretchControlsMixin, QDialog):
         })
         self.refresh_palette_list(self.palette_combo.currentData())
         self.translate_stretch_controls()
+        self.update_combo_text(self.cvd_combo, {mode: self.t(f"cvd_{mode}") for mode in PREVIEW_MODES})
+        self.cvd_combo.setToolTip(self.t("cvd_help"))
+        self.sunshade_controls.translate()
         self.update_controls()
 
     @staticmethod
@@ -1109,7 +1136,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         current = self.layer_combo.currentData()
         self.layer_combo.clear()
         for layer in QgsProject.instance().mapLayers().values():
-            if layer.type() == QgsMapLayerType.RasterLayer:
+            if layer.type() == QgsMapLayerType.RasterLayer and not is_sunshade_companion(layer):
                 self.layer_combo.addItem(layer.name(), layer.id())
         index = self.layer_combo.findData(current)
         if index >= 0:
@@ -1150,7 +1177,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.multi_list.clear()
         layers = [
             layer for layer in QgsProject.instance().mapLayers().values()
-            if layer.type() == QgsMapLayerType.RasterLayer
+            if layer.type() == QgsMapLayerType.RasterLayer and not is_sunshade_companion(layer)
         ]
         for layer in sorted(layers, key=lambda item: item.name().casefold()):
             item = QListWidgetItem(layer.name())
@@ -1178,7 +1205,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 item.setExpanded(node.isExpanded())
             elif isinstance(node, QgsLayerTreeLayer):
                 layer = node.layer()
-                if layer is None or layer.type() != QgsMapLayerType.RasterLayer:
+                if layer is None or layer.type() != QgsMapLayerType.RasterLayer or is_sunshade_companion(layer):
                     continue
                 item = QTreeWidgetItem(parent_item, [layer.name()])
                 item.setData(0, Qt.ItemDataRole.UserRole, layer.id())
@@ -1277,6 +1304,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.last_analysis = None
         if layer and not self._stretch_updating:
             self.restore_stretch_style(layer)
+        self.sunshade_controls.update_target()
 
     def update_controls(self):
         method = self.method_combo.currentData()
@@ -1356,23 +1384,20 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 continue
             if query and query not in label.casefold():
                 continue
-            icon = palette_icon(PALETTES[palette_id])
+            icon = self.preview_palette_icon(PALETTES[palette_id])
             self.palette_combo.addItem(icon, label, palette_id)
             gallery_item = QListWidgetItem(icon, label)
             gallery_item.setData(Qt.ItemDataRole.UserRole, palette_id)
-            gallery_item.setToolTip(label)
+            gallery_item.setToolTip(gallery_tooltip(label, palette_id, PALETTES[palette_id], self.t))
             self.palette_gallery.addItem(gallery_item)
         if self.custom_palette_stops and category in ("all", "custom"):
             label = self.t("imported").format(name=self.custom_palette_name)
             if not query or query in label.casefold():
-                self.palette_combo.addItem(
-                    palette_icon(self.custom_palette_stops), label, "custom"
-                )
-                gallery_item = QListWidgetItem(
-                    palette_icon(self.custom_palette_stops), label
-                )
+                icon = self.preview_palette_icon(self.custom_palette_stops)
+                self.palette_combo.addItem(icon, label, "custom")
+                gallery_item = QListWidgetItem(icon, label)
                 gallery_item.setData(Qt.ItemDataRole.UserRole, "custom")
-                gallery_item.setToolTip(label)
+                gallery_item.setToolTip(gallery_tooltip(label, "custom", self.custom_palette_stops, self.t))
                 self.palette_gallery.addItem(gallery_item)
         index = self.palette_combo.findData(current)
         self.palette_combo.setCurrentIndex(index if index >= 0 else (0 if self.palette_combo.count() else -1))
@@ -1417,20 +1442,30 @@ class ColourDialog(StretchControlsMixin, QDialog):
             ]
         return list(self.palette_stops)
 
+    def preview_palette_icon(self, stops, width=150, height=18):
+        return palette_icon(preview_stops(stops, self.cvd_combo.currentData()), width, height)
+
+    def update_cvd_preview(self):
+        for row in range(self.palette_gallery.count()):
+            item = self.palette_gallery.item(row)
+            palette_id = item.data(Qt.ItemDataRole.UserRole)
+            stops = PALETTES.get(palette_id, self.custom_palette_stops)
+            icon = self.preview_palette_icon(stops)
+            item.setIcon(icon)
+            self.palette_combo.setItemIcon(self.palette_combo.findData(palette_id), icon)
+        self.update_ramp_preview()
+        if self._live_calculated is not None:
+            self.show_live_preview(self._live_calculated)
+
     def update_ramp_preview(self):
         if not hasattr(self, "ramp_preview"):
             return
-        pixmap = QPixmap(600, 24)
-        gradient = QLinearGradient(0, 0, 600, 0)
-        for position, colour in self.active_stops():
-            gradient.setColorAt(position, colour)
-        painter = QPainter(pixmap)
-        painter.fillRect(pixmap.rect(), gradient)
-        painter.end()
-        self.ramp_preview.setPixmap(pixmap)
+        stops = self.active_stops()
+        self.ramp_preview.setPixmap(self.preview_palette_icon(stops, 600, 24).pixmap(QSize(600, 24)))
         self.ramp_preview.setScaledContents(True)
-        active_pixmap = palette_icon(self.active_stops(), 180, 20).pixmap(QSize(180, 20))
-        self.active_palette_swatch.setPixmap(active_pixmap)
+        self.active_palette_swatch.setPixmap(
+            self.preview_palette_icon(stops, 180, 20).pixmap(QSize(180, 20))
+        )
 
     def read_limits(self):
         self.start_calculation("limits")
@@ -1746,7 +1781,9 @@ class ColourDialog(StretchControlsMixin, QDialog):
             self.viewer_canvas.setDestinationCrs(self.preview_layer.crs())
             self.viewer_canvas.setLayers([self.preview_layer])
             self.viewer_canvas.setExtent(self.preview_layer.extent())
-        self.preview_layer.setRenderer(self.create_renderer(self.preview_layer, calculated))
+        self._live_calculated = calculated
+        simulated = preview_calculation(calculated, self.cvd_combo.currentData())
+        self.preview_layer.setRenderer(self.create_renderer(self.preview_layer, simulated))
         provider = source_layer.dataProvider()
         self.preview_layer.dataProvider().setUserNoDataValue(result["band"],provider.userNoDataValues(result["band"]))
         self.preview_layer.dataProvider().setUseSourceNoDataValue(result["band"],provider.useSourceNoDataValue(result["band"]))
@@ -1825,6 +1862,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.viewer_canvas.setLayers([])
         self.preview_layer = None
         self.preview_source_key = None
+        self._live_calculated = None
         if self.active_task:
             self.active_task.cancel()
         self.save_settings()
@@ -1954,6 +1992,8 @@ class GeoRampPlugin:
         self.iface, self.action, self.dialog = iface, None, None
         self.follow_manager = None
         self.stop_action = None
+        self.dock = None
+        self.dock_toggle = None
 
     def initGui(self):
         self.follow_manager = CanvasFollowManager(self.iface)
@@ -1968,11 +2008,25 @@ class GeoRampPlugin:
         self.stop_action = QAction("GeoRamp — Stop automatic canvas stretching",self.iface.mainWindow())
         self.stop_action.triggered.connect(self.follow_manager.stop)
         self.iface.addPluginToRasterMenu(TEXT["es"]["menu"],self.stop_action)
+        settings = QgsSettings()
+        self.dock_toggle = dock_action(
+            self.iface.mainWindow(), settings.value(DOCK_SETTING, False, type=bool), self.toggle_dock
+        )
+        self.translate_dock_action()
+        self.iface.addPluginToRasterMenu(TEXT["es"]["menu"], self.dock_toggle)
         self.follow_manager.restore_project()
 
     def unload(self):
         if self.dialog is not None:
             self.dialog.close()
+        if self.dock is not None:
+            self.dock.detach()
+            self.dock.deleteLater()
+            self.dock = None
+        if self.dock_toggle is not None:
+            self.iface.removePluginRasterMenu(TEXT["es"]["menu"], self.dock_toggle)
+            self.dock_toggle.deleteLater()
+            self.dock_toggle = None
         if self.follow_manager is not None:
             self.follow_manager.shutdown()
         if self.stop_action is not None:
@@ -1980,11 +2034,30 @@ class GeoRampPlugin:
         self.iface.removePluginRasterMenu(TEXT["es"]["menu"], self.action)
         self.iface.removeToolBarIcon(self.action)
 
+    def translate_dock_action(self):
+        language = QgsSettings().value(f"{SETTINGS_PREFIX}/language", "es")
+        self.dock_toggle.setText(TEXT.get(language, TEXT["es"])["dock_toggle"])
+
+    def toggle_dock(self, docked):
+        QgsSettings().setValue(DOCK_SETTING, docked)
+        self.run()
+
     def run(self):
         if self.dialog is None:
-            self.dialog = ColourDialog(self.iface, self.iface.mainWindow(),self.follow_manager)
+            self.dialog = ColourDialog(self.iface, self.iface.mainWindow(), self.follow_manager)
+            self.dialog.language_combo.currentIndexChanged.connect(self.translate_dock_action)
+        if self.dock_toggle.isChecked():
+            if self.dock is None:
+                self.dock = GeoRampDockWidget(self.iface)
+            if self.dock.dialog is None:
+                self.dock.attach(self.dialog)
+            self.dock.show()
+            self.dock.raise_()
+        elif self.dock is not None:
+            self.dock.detach()
         self.dialog.refresh_layers()
         self.dialog.show()
-        self.dialog.raise_()
-        self.dialog.activateWindow()
+        if not self.dock_toggle.isChecked():
+            self.dialog.raise_()
+            self.dialog.activateWindow()
         self.dialog.queue_live_analysis()
