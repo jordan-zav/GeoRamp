@@ -18,7 +18,7 @@ from qgis.core import (
     QgsTask,
 )
 from qgis.gui import QgsMapCanvas, QgsMapToolPan
-from qgis.PyQt.QtCore import QSize, Qt, QTimer
+from qgis.PyQt.QtCore import QByteArray, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
@@ -54,6 +54,8 @@ from qgis.PyQt.QtWidgets import (
     QWidgetAction,
 )
 
+from qgis.PyQt.QtXml import QDomDocument
+
 from .curve_editor import CurveHistogram
 from .cvd import PREVIEW_MODES
 from .cvd_ui import TEXT as CVD_TEXT
@@ -75,6 +77,7 @@ from .palettes import (
     palette_icon as palette_icon,
     read_palette as read_palette,
 )
+from .qml_import import read_qml
 from .qt_compat import QAction
 from .science import format_legend_value, shared_statistics
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
@@ -338,6 +341,7 @@ TEXT = {
         "rgb_range": "RGB values must be between 0 and 255.",
         "invalid_positions": "The positions are not valid.",
         "mixed_format": "All rows must use the same format.",
+        "palette_too_large": "The colour table exceeds 8 MiB.",
         "invalid_percentiles": "Percentiles must satisfy 0 ≤ lower < upper ≤ 100.",
         "invalid_percentile_range": "The percentile range is not valid.",
         "style_filter": "QGIS styles (*.qml)",
@@ -1867,10 +1871,18 @@ class ColourDialog(StretchControlsMixin, QDialog):
         path, _ = QFileDialog.getOpenFileName(self, self.t("import_style"), "", self.t("style_filter"))
         if not path:
             return
-        self.follow_manager.unwatch(layer.id())
-        message, success = layer.loadNamedStyle(path)
+        try:
+            data = read_qml(path)
+        except (OSError, ValueError) as error:
+            return QMessageBox.warning(self, self.t("style_failed"), str(error))
+        document = QDomDocument()
+        parsed, message, *_ = document.setContent(QByteArray(data))
+        if not parsed:
+            return QMessageBox.warning(self, self.t("style_failed"), message)
+        success, message = layer.importNamedStyle(document)
         if not success:
             return QMessageBox.warning(self, self.t("style_failed"), message)
+        self.follow_manager.unwatch(layer.id())
         self.restore_stretch_style(layer)
         self.queue_live_analysis()
         layer.triggerRepaint()

@@ -1,13 +1,18 @@
 """Built-in raster palettes, RGB colour-table parsing and previews."""
 
+import math
 import re
+from io import StringIO
 
 from qgis.PyQt.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
+
+_MAX_PALETTE_BYTES = 8 * 1024 * 1024
 
 PALETTE_ERRORS_ES = {
     "not_enough_rgb": "No se encontraron al menos dos filas RGB.",
     "rgb_range": "RGB debe estar entre 0 y 255.",
     "invalid_positions": "Las posiciones no son válidas.",
+    "palette_too_large": "La tabla de colores supera 8 MiB.",
     "mixed_format": "Todas las filas deben tener el mismo formato.",
 }
 
@@ -128,7 +133,11 @@ def read_palette(path, translate=None):
     tr = translate or (lambda key: PALETTE_ERRORS_ES.get(key, key))
     rows = []
     clr = str(path).lower().endswith(".clr")
-    with open(path, "r", encoding="utf-8-sig") as source:
+    with open(path, "rb") as source:
+        data = source.read(_MAX_PALETTE_BYTES + 1)
+    if len(data) > _MAX_PALETTE_BYTES:
+        raise ValueError(tr("palette_too_large"))
+    with StringIO(data.decode("utf-8-sig"), newline=None) as source:
         for line in source:
             line = line.strip()
             if not line or line.startswith(("#", "//", "!")):
@@ -154,14 +163,17 @@ def read_palette(path, translate=None):
                 rows.append((None, numbers) if len(numbers) == 3 else (numbers[0], numbers[-3:]))
     if len(rows) < 2:
         raise ValueError(tr("not_enough_rgb"))
-    if any(any(c < 0 or c > 255 for c in rgb) for _, rgb in rows):
+    if any(any(not 0 <= c <= 255 for c in rgb) for _, rgb in rows):
         raise ValueError(tr("rgb_range"))
     if all(p is not None for p, _ in rows):
+        if any(not math.isfinite(position) for position, _ in rows):
+            raise ValueError(tr("invalid_positions"))
         rows.sort()
         low, high = rows[0][0], rows[-1][0]
-        if high <= low or any(rows[i][0] == rows[i + 1][0] for i in range(len(rows) - 1)):
+        span = high - low
+        if not math.isfinite(span) or any(left[0] == right[0] for left, right in zip(rows, rows[1:])):
             raise ValueError(tr("invalid_positions"))
-        positions = [(p - low) / (high - low) for p, _ in rows]
+        positions = [(p - low) / span for p, _ in rows]
     elif all(p is None for p, _ in rows):
         positions = [i / (len(rows) - 1) for i in range(len(rows))]
     else:

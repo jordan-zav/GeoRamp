@@ -61,6 +61,9 @@ from georamp.curve_editor import CurveHistogram
 from georamp.dock import GeoRampDockWidget
 from georamp.qt_compat import QAction
 
+if not __debug__:
+    raise RuntimeError("Widget checks require Python assertions.")
+
 app = QtWidgets.QApplication([])
 widget = CurveHistogram(lambda *args, **kwargs: None)
 widget.resize(640, 360)
@@ -75,19 +78,19 @@ widget.pointRemoved.connect(removed.append)
 widget.pointEditRequested.connect(edited.append)
 widget.show()
 app.processEvents()
-assert not widget.grab().isNull()
+assert not widget.grab().isNull()  # nosec B101 # Test assertion under a non-optimized interpreter.
 QtTest.QTest.mouseDClick(widget, QtCore.Qt.MouseButton.LeftButton,
                         pos=widget.to_pixel(0.25, 0.4).toPoint())
-assert added and abs(added[-1][0] - 0.25) < 0.01
+assert added and abs(added[-1][0] - 0.25) < 0.01  # nosec B101 # Test assertion under a non-optimized interpreter.
 widget.selected = 1
 QtTest.QTest.keyClick(widget, QtCore.Qt.Key.Key_Right)
-assert moved and abs(moved[-1][1] - 0.51) < 1e-8
+assert moved and abs(moved[-1][1] - 0.51) < 1e-8  # nosec B101 # Test assertion under a non-optimized interpreter.
 QtTest.QTest.keyClick(widget, QtCore.Qt.Key.Key_Return)
-assert edited == [1]
+assert edited == [1]  # nosec B101 # Test assertion under a non-optimized interpreter.
 QtTest.QTest.keyClick(widget, QtCore.Qt.Key.Key_Delete)
-assert removed == [1]
+assert removed == [1]  # nosec B101 # Test assertion under a non-optimized interpreter.
 action = QAction('GeoRamp', widget)
-assert action.text() == 'GeoRamp'
+assert action.text() == 'GeoRamp'  # nosec B101 # Test assertion under a non-optimized interpreter.
 widget.close()
 widget.deleteLater()
 app.processEvents()
@@ -120,13 +123,13 @@ main.show()
 dock.show()
 dialog.show()
 app.processEvents()
-assert dialog.docked and dialog.isVisible() and not dialog.isWindow()
-assert main.dockWidgetArea(dock) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea
+assert dialog.docked and dialog.isVisible() and not dialog.isWindow()  # nosec B101 # Test assertion under a non-optimized interpreter.
+assert main.dockWidgetArea(dock) == QtCore.Qt.DockWidgetArea.RightDockWidgetArea  # nosec B101 # Test assertion under a non-optimized interpreter.
 dock.close()
-assert not dialog.isVisible()
+assert not dialog.isVisible()  # nosec B101 # Test assertion under a non-optimized interpreter.
 dock.detach()
 dialog.show()
-assert not dialog.docked and dialog.isWindow()
+assert not dialog.docked and dialog.isWindow()  # nosec B101 # Test assertion under a non-optimized interpreter.
 dialog.close()
 main.close()
 print(json.dumps({'status': 'passed', 'binding': binding, 'qt_version': QtCore.qVersion(),

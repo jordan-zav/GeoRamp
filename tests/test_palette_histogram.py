@@ -89,3 +89,13 @@ def test_histogram_draws_bars_and_distinct_marker_labels(load_module, language, 
     assert text.count("P90: 9") == 1
     assert "P90: 10" not in text
     assert "Out: 12 *" in text
+
+@pytest.mark.parametrize(("row", "error_key"), [
+    ("0 nan 2 3", "rgb_range"),
+    ("inf 1 2 3", "invalid_positions"),
+])
+def test_read_palette_rejects_non_finite_clr_values(load_module, tmp_path, row, error_key):
+    palette = tmp_path / "table.clr"
+    palette.write_text(f"{row}\n2 3 4 5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=error_key):
+        load_module("palettes").read_palette(palette, str)

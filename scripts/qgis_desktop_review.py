@@ -4,14 +4,15 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 # launches the explicitly selected local QGIS.
 import time
 import traceback
-import zipfile
 from pathlib import Path
 
 
 def desktop_checks():
+    if not __debug__:
+        raise RuntimeError("Desktop checks require Python assertions.")
     from qgis import utils
     from qgis.core import Qgis, QgsProject, QgsRectangle, QgsSettings
     from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
@@ -62,16 +63,16 @@ def desktop_checks():
         raise AssertionError("QGIS desktop review timed out")
 
     try:
-        assert report["platform"] != "offscreen"
-        assert iface.mainWindow().isVisible()
+        assert report["platform"] != "offscreen"  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert iface.mainWindow().isVisible()  # nosec B101 # Test assertion under a non-optimized interpreter.
         QgsSettings().setValue("georamp/language", "en")
         QgsSettings().setValue("georamp/render", "continuous")
         QgsSettings().setValue("qgis/askToSaveProjectChanges", False)
-        assert utils.loadPlugin("georamp")
-        assert utils.startPlugin("georamp")
+        assert utils.loadPlugin("georamp")  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert utils.startPlugin("georamp")  # nosec B101 # Test assertion under a non-optimized interpreter.
         plugin = utils.plugins["georamp"]
         layer = iface.addRasterLayer(str(dem), "Public terrain — Peru S13W073")
-        assert layer is not None and layer.isValid()
+        assert layer is not None and layer.isValid()  # nosec B101 # Test assertion under a non-optimized interpreter.
         project = QgsProject.instance()
         project.setCrs(layer.crs())
         project.setTitle("GeoRamp — public terrain desktop review")
@@ -95,10 +96,10 @@ def desktop_checks():
                     and not dialog.live_timer.isActive()
                 )
             )
-            assert not warnings, warnings
+            assert not warnings, warnings  # nosec B101 # Test assertion under a non-optimized interpreter.
 
         settled()
-        assert dialog.last_analysis["sample_count"] > 1000
+        assert dialog.last_analysis["sample_count"] > 1000  # nosec B101 # Test assertion under a non-optimized interpreter.
         whole = dict(dialog.last_analysis)
         report["dem_extent"] = whole["sample_extent"]
         report["whole_statistics"] = {
@@ -131,7 +132,7 @@ def desktop_checks():
         dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("canvas"))
         dialog.capture_canvas_extent()
         settled()
-        assert dialog.last_analysis["sample_extent"] != whole["sample_extent"]
+        assert dialog.last_analysis["sample_extent"] != whole["sample_extent"]  # nosec B101 # Test assertion under a non-optimized interpreter.
         record("Fixed-canvas statistics on real elevations")
 
         dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("follow"))
@@ -140,7 +141,7 @@ def desktop_checks():
         settled()
         before = json.loads(layer.customProperty("georamp/stretch"))
         dialog.close()
-        assert not dialog.isVisible()
+        assert not dialog.isVisible()  # nosec B101 # Test assertion under a non-optimized interpreter.
         canvas.setExtent(second)
         canvas.refresh()
         wait(
@@ -150,14 +151,14 @@ def desktop_checks():
             )
         )
         after = json.loads(layer.customProperty("georamp/stretch"))
-        assert (after["minimum"], after["maximum"]) != (
+        assert (after["minimum"], after["maximum"]) != (  # nosec B101 # Test assertion under a non-optimized interpreter.
             before["minimum"],
             before["maximum"],
         )
-        assert layer.renderer().classificationMin() == after["minimum"]
+        assert layer.renderer().classificationMin() == after["minimum"]  # nosec B101 # Test assertion under a non-optimized interpreter.
         canvas.waitWhileRendering()
         QApplication.processEvents()
-        assert iface.mainWindow().grab().save(str(root / "qgis-desktop-real-dem.png"))
+        assert iface.mainWindow().grab().save(str(root / "qgis-desktop-real-dem.png"))  # nosec B101 # Test assertion under a non-optimized interpreter.
         report["follow_statistics"] = {
             "before": [before["minimum"], before["maximum"]],
             "after": [after["minimum"], after["maximum"]],
@@ -166,12 +167,12 @@ def desktop_checks():
         plugin.action.trigger()
         settled()
         dialog.follow_stop_button.click()
-        assert not plugin.follow_manager.layers
+        assert not plugin.follow_manager.layers  # nosec B101 # Test assertion under a non-optimized interpreter.
         stopped = layer.renderer().classificationMax()
         canvas.setExtent(first)
         canvas.refresh()
         settled()
-        assert layer.renderer().classificationMax() == stopped
+        assert layer.renderer().classificationMax() == stopped  # nosec B101 # Test assertion under a non-optimized interpreter.
         record("Explicit stop freezes applied colours")
 
         dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("polygon"))
@@ -190,8 +191,8 @@ def desktop_checks():
         )
         wait(dialog.isVisible)
         settled()
-        assert dialog.last_analysis["area_wkb_hex"]
-        assert 1000 < dialog.last_analysis["sample_count"] < 512 * 512 * 0.75
+        assert dialog.last_analysis["area_wkb_hex"]  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert 1000 < dialog.last_analysis["sample_count"] < 512 * 512 * 0.75  # nosec B101 # Test assertion under a non-optimized interpreter.
         report["polygon_samples"] = dialog.last_analysis["sample_count"]
         record("Drawn polygon masks real DEM sample centres")
 
@@ -203,7 +204,7 @@ def desktop_checks():
         lo, hi = dialog.last_analysis["minimum"], dialog.last_analysis["maximum"]
         added = hist.to_pixel(lo + 0.48 * (hi - lo), 0.7).toPoint()
         QTest.mouseDClick(hist, Qt.LeftButton, pos=added)
-        assert len(dialog.custom_curve) == 5
+        assert len(dialog.custom_curve) == 5  # nosec B101 # Test assertion under a non-optimized interpreter.
         index = hist.selected
         old = dialog.custom_curve[index]
         point = hist.to_pixel(*hist.controls[index]).toPoint()
@@ -219,36 +220,36 @@ def desktop_checks():
             ),
         )
         QTest.mouseRelease(hist, Qt.LeftButton, pos=point + QPoint(10, -8))
-        assert dialog.custom_curve[index] != old
+        assert dialog.custom_curve[index] != old  # nosec B101 # Test assertion under a non-optimized interpreter.
         record("Native desktop histogram accepts double-click and drag edits")
         dialog.start_calculation("apply")
         settled()
         qml = root / "GeoRamp-public-terrain.qml"
         message, ok = layer.saveNamedStyle(str(qml))
-        assert ok, message
+        assert ok, message  # nosec B101 # Test assertion under a non-optimized interpreter.
         shade_before = (
             layer.renderer().shader().rasterShaderFunction().shade((lo + hi) / 2)
         )
         message, ok = layer.loadNamedStyle(str(qml))
-        assert ok, message
-        assert (
+        assert ok, message  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert (  # nosec B101 # Test assertion under a non-optimized interpreter.
             layer.renderer().shader().rasterShaderFunction().shade((lo + hi) / 2)
             == shade_before
         )
-        assert dialog.restore_stretch_style(layer)
-        assert dialog.extent_combo.currentData() == "polygon"
+        assert dialog.restore_stretch_style(layer)  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert dialog.extent_combo.currentData() == "polygon"  # nosec B101 # Test assertion under a non-optimized interpreter.
         report["qml"] = str(qml)
         QApplication.processEvents()
-        assert dialog.grab().save(str(root / "qgis-desktop-curve.png"))
+        assert dialog.grab().save(str(root / "qgis-desktop-curve.png"))  # nosec B101 # Test assertion under a non-optimized interpreter.
         dialog.tabs.setCurrentIndex(0)
         dialog.viewer_canvas.refresh()
         dialog.viewer_canvas.waitWhileRendering()
         QApplication.processEvents()
-        assert dialog.grab().save(str(root / "qgis-desktop-polygon.png"))
+        assert dialog.grab().save(str(root / "qgis-desktop-polygon.png"))  # nosec B101 # Test assertion under a non-optimized interpreter.
         record("QML reload preserves actual desktop colours and editable polygon/curve")
         project.setFileName(str(root / "GeoRamp-public-terrain.qgz"))
-        assert project.write()
-        assert (
+        assert project.write()  # nosec B101 # Test assertion under a non-optimized interpreter.
+        assert (  # nosec B101 # Test assertion under a non-optimized interpreter.
             hashlib.sha256(dem.read_bytes()).hexdigest() == report["dem_sha256_before"]
         )
         record("Original public elevation tile remains byte-identical")
@@ -278,22 +279,21 @@ def desktop_checks():
 
 
 def main():
+    from plugin_bundle import extract_plugin_bundle
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--dem", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--qgis-bin", type=Path, required=True)
     args = parser.parse_args()
+    qgis_bin = args.qgis_bin.resolve(strict=True)
+    if not qgis_bin.is_file() or qgis_bin.suffix.lower() != ".exe":
+        parser.error("--qgis-bin must identify a QGIS executable (.exe)")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     plugins = output / "profiles/profiles/GeoRampReview/python/plugins"
-    plugins.mkdir(parents=True)
-    with zipfile.ZipFile(args.bundle) as archive:
-        assert all(
-            name.startswith("georamp/") and ".." not in Path(name).parts
-            for name in archive.namelist()
-        )
-        archive.extractall(plugins)
+    extract_plugin_bundle(args.bundle, plugins)
     (output / "auth").mkdir()
     env = os.environ.copy()
     env.update(
@@ -303,7 +303,7 @@ def main():
         QGIS_AUTH_DB_DIR_PATH=str(output / "auth"),
     )
     command = [
-        str(args.qgis_bin),
+        str(qgis_bin),
         "--profiles-path",
         str(output / "profiles"),
         "--profile",
@@ -320,7 +320,7 @@ def main():
     ]
     started = time.monotonic()
     with (output / "qgis-console.log").open("w", encoding="utf-8") as log:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # explicit local executable and argument list.
             command,
             env=env,
             stdout=log,
