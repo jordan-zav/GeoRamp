@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -60,3 +62,32 @@ def test_qaction_uses_qtgui_in_qt6_and_qtwidgets_in_qt5(monkeypatch):
     pyqt.QtGui = SimpleNamespace()
     pyqt.QtWidgets = SimpleNamespace(QAction=qt5_action)
     assert runpy.run_path(str(ROOT / 'georamp/qt_compat.py'))['QAction'] is qt5_action
+
+@pytest.mark.parametrize("modern", [True, False], ids=["qgis-modern", "qgis-legacy"])
+def test_qgis_enums_use_scoped_values_or_legacy_fallback(monkeypatch, modern):
+    polygon, raster, layer_filter, linear, discrete = (object() for _ in range(5))
+    qgis = ModuleType("qgis")
+    if modern:
+        qgis.core = SimpleNamespace(Qgis=SimpleNamespace(
+            GeometryType=SimpleNamespace(Polygon=polygon),
+            ProcessingSourceType=SimpleNamespace(Raster=raster),
+            LayerFilter=SimpleNamespace(PolygonLayer=layer_filter),
+            ShaderInterpolationMethod=SimpleNamespace(Linear=linear, Discrete=discrete),
+        ))
+    else:
+        qgis.core = SimpleNamespace(
+            Qgis=SimpleNamespace(),
+            QgsWkbTypes=SimpleNamespace(PolygonGeometry=polygon),
+            QgsProcessing=SimpleNamespace(TypeRaster=raster),
+            QgsMapLayerProxyModel=SimpleNamespace(Filter=SimpleNamespace(PolygonLayer=layer_filter)),
+            QgsColorRampShader=SimpleNamespace(Type=SimpleNamespace(
+                Interpolated=linear, Discrete=discrete,
+            )),
+        )
+    monkeypatch.setitem(sys.modules, "qgis", qgis)
+    compat = runpy.run_path(str(ROOT / "georamp/qgis_compat.py"))
+    assert compat["polygon_geometry"]() is polygon
+    assert compat["raster_source"]() is raster
+    assert compat["polygon_layer_filter"]() is layer_filter
+    assert compat["shader_interpolation"](False) is linear
+    assert compat["shader_interpolation"](True) is discrete

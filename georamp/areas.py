@@ -4,15 +4,16 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsFeatureRequest,
     QgsGeometry,
-    QgsMapLayerProxyModel,
     QgsPointXY,
     QgsProject,
-    QgsWkbTypes,
 )
 from qgis.gui import QgsMapLayerComboBox, QgsMapTool, QgsRubberBand
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QCursor
 from qgis.PyQt.QtWidgets import QCheckBox, QLabel, QPushButton
+
+
+from .qgis_compat import polygon_geometry, polygon_layer_filter
 
 
 class PolygonDrawTool(QgsMapTool):
@@ -23,7 +24,7 @@ class PolygonDrawTool(QgsMapTool):
         super().__init__(canvas)
         self.vertices = []
         self.completed = False
-        self.band = QgsRubberBand(canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
+        self.band = QgsRubberBand(canvas, polygon_geometry())
         self.band.setColor(QColor(0, 160, 130, 70))
         self.band.setStrokeColor(QColor("#008577"))
         self.band.setWidth(2)
@@ -77,7 +78,7 @@ class PolygonDrawTool(QgsMapTool):
 class PolygonAreaMixin:
     def build_polygon_controls(self, form):
         self.area_layer = QgsMapLayerComboBox()
-        self.area_layer.setFilters(QgsMapLayerProxyModel.Filter.PolygonLayer)
+        self.area_layer.setFilters(polygon_layer_filter())
         self.area_layer.setAllowEmptyLayer(True)
         self.area_layer.setLayer(None)
         self.area_selected = QCheckBox()

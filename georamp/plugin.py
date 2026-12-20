@@ -10,7 +10,6 @@ from qgis.core import (
     QgsGeometry,
     QgsLayerTreeGroup,
     QgsLayerTreeLayer,
-    QgsMapLayerType,
     QgsPoint,
     QgsProject,
     QgsRasterLayer,
@@ -1180,7 +1179,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         current = self.layer_combo.currentData()
         self.layer_combo.clear()
         for layer in QgsProject.instance().mapLayers().values():
-            if layer.type() == QgsMapLayerType.RasterLayer and not is_sunshade_companion(layer):
+            if isinstance(layer, QgsRasterLayer) and not is_sunshade_companion(layer):
                 self.layer_combo.addItem(layer.name(), layer.id())
         index = self.layer_combo.findData(current)
         if index >= 0:
@@ -1222,7 +1221,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self.multi_list.clear()
         layers = [
             layer for layer in QgsProject.instance().mapLayers().values()
-            if layer.type() == QgsMapLayerType.RasterLayer and not is_sunshade_companion(layer)
+            if isinstance(layer, QgsRasterLayer) and not is_sunshade_companion(layer)
         ]
         for layer in sorted(layers, key=lambda item: item.name().casefold()):
             item = QListWidgetItem(layer.name())
@@ -1250,7 +1249,7 @@ class ColourDialog(StretchControlsMixin, QDialog):
                 item.setExpanded(node.isExpanded())
             elif isinstance(node, QgsLayerTreeLayer):
                 layer = node.layer()
-                if layer is None or layer.type() != QgsMapLayerType.RasterLayer or is_sunshade_companion(layer):
+                if not isinstance(layer, QgsRasterLayer) or is_sunshade_companion(layer):
                     continue
                 item = QTreeWidgetItem(parent_item, [layer.name()])
                 item.setData(0, Qt.ItemDataRole.UserRole, layer.id())

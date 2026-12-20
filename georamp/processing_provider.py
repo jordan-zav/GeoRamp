@@ -7,7 +7,6 @@ from pathlib import Path
 
 from qgis import core
 from qgis.core import (
-    QgsProcessing,
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingOutputMultipleLayers,
@@ -31,6 +30,7 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtXml import QDomDocument
 
 from .distributions import percentile_range
+from .qgis_compat import raster_source
 from .recipes import BUILTIN_RAMPS, METHODS, RENDERS, create_recipe, load_recipe
 from .styling import apply_style, calculate_style
 
@@ -305,11 +305,7 @@ class ApplyGeoRampRecipeAlgorithm(_GeoRampAlgorithm):
         return ApplyGeoRampRecipeAlgorithm()
 
     def initAlgorithm(self, config=None):
-        if hasattr(core.Qgis, "ProcessingSourceType"):
-            raster_type = core.Qgis.ProcessingSourceType.Raster
-        else:
-            raster_type = QgsProcessing.SourceType.TypeRaster
-        layers = QgsProcessingParameterMultipleLayers("INPUT", _tr("Input rasters"), raster_type)
+        layers = QgsProcessingParameterMultipleLayers("INPUT", _tr("Input rasters"), raster_source())
         layers.setMinimumNumberInputs(1)
         self.addParameter(layers)
         self.addParameter(QgsProcessingParameterFile(

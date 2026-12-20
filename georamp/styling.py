@@ -20,6 +20,7 @@ from .distributions import (
     sampled_histogram,
     symlog_transition_positions,
 )
+from .qgis_compat import shader_interpolation
 from .science import SCIENCE_DEFAULTS, legend_label
 
 
@@ -208,7 +209,7 @@ def create_renderer(layer, calculated, settings):
     ramp = QgsColorRampShader()
     ramp.setClip(False)
     ramp.setColorRampType(
-        QgsColorRampShader.Type.Discrete if discrete else QgsColorRampShader.Type.Interpolated
+        shader_interpolation(discrete)
     )
     ramp.setColorRampItemList(items)
     legend = QgsColorRampLegendNodeSettings()
