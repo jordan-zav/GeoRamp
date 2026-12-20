@@ -2,7 +2,6 @@ import bisect
 import json
 import math
 import os
-import re
 
 from qgis.core import (
     QgsApplication,
@@ -20,7 +19,7 @@ from qgis.core import (
 )
 from qgis.gui import QgsMapCanvas, QgsMapToolPan
 from qgis.PyQt.QtCore import QSize, Qt, QTimer
-from qgis.PyQt.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
+from qgis.PyQt.QtGui import QColor, QIcon
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -63,6 +62,19 @@ from .distributions import percentile_range, sampled_histogram
 from .dock import DOCK_SETTING, GeoRampDockWidget, dock_action
 from .dock import TEXT as DOCK_TEXT
 from .follow import CanvasFollowManager
+from .histogram_paint import draw_histogram as draw_histogram
+from .palettes import (
+    CATEGORY_IDS as CATEGORY_IDS,
+    PALETTE_CATEGORIES as PALETTE_CATEGORIES,
+    PALETTE_ERRORS_ES,
+    PALETTE_IDS as PALETTE_IDS,
+    PALETTE_TEXT_KEYS as PALETTE_TEXT_KEYS,
+    PALETTES as PALETTES,
+    interpolate_colour as interpolate_colour,
+    make_palette as make_palette,
+    palette_icon as palette_icon,
+    read_palette as read_palette,
+)
 from .qt_compat import QAction
 from .science import format_legend_value, shared_statistics
 from .stretch_ui import TRANSLATIONS, StretchControlsMixin
@@ -193,10 +205,7 @@ TEXT = {
         "table_filter": "Tablas (*.csv *.txt *.tbl *.zon *.clr *.lut);;Todos (*.*)",
         "invalid_table": "Tabla no válida",
         "imported": "Importada: {name}",
-        "not_enough_rgb": "No se encontraron al menos dos filas RGB.",
-        "rgb_range": "RGB debe estar entre 0 y 255.",
-        "invalid_positions": "Las posiciones no son válidas.",
-        "mixed_format": "Todas las filas deben tener el mismo formato.",
+        **PALETTE_ERRORS_ES,
         "invalid_percentiles": "Los percentiles deben cumplir 0 ≤ inferior < superior ≤ 100.",
         "invalid_percentile_range": "El rango calculado por percentiles no es válido.",
         "style_filter": "Estilos QGIS (*.qml)",
@@ -350,104 +359,6 @@ TEXT = {
 for _translations in (TRANSLATIONS, CVD_TEXT, DOCK_TEXT, SUNSHADE_TEXT):
     for _language, _labels in _translations.items():
         TEXT[_language].update(_labels)
-
-
-def make_palette(colours):
-    return [(i / (len(colours) - 1), QColor(c)) for i, c in enumerate(colours)]
-
-
-def palette_icon(stops, width=150, height=18):
-    pixmap = QPixmap(width, height)
-    gradient = QLinearGradient(0, 0, width, 0)
-    for position, colour in stops:
-        gradient.setColorAt(position, colour)
-    painter = QPainter(pixmap)
-    painter.fillRect(pixmap.rect(), gradient)
-    painter.end()
-    return QIcon(pixmap)
-
-
-PALETTES = {
-    "classic_geophysics": make_palette([
-        "#0000ff", "#0055ff", "#007fff", "#00aaff", "#00d4ff", "#00e9ff", "#00ffff",
-        "#00ffc8", "#00ff91", "#00ff3f", "#00ff31", "#00ff24", "#00ff00", "#48ff00",
-        "#63ff00", "#6dff00", "#8eff00", "#b6ff00", "#c9ff00", "#f4ff00", "#ffec00",
-        "#ffd500", "#ffcb00", "#ffbc00", "#ffaf00", "#ffaa00", "#ff9400", "#ff8700",
-        "#ff7700", "#ff6a00", "#ff5500", "#ff3500", "#ff1500", "#ff0000", "#ff0037",
-        "#ff006d", "#ff00b6", "#ff0bda", "#ff41ec", "#ff79ff", "#ff9fff",
-    ]),
-    "intense_geophysics": make_palette(["#000000", "#0000a0", "#006cff", "#00ffff", "#00c800", "#ffff00", "#ff7800", "#d00000", "#ffffff"]),
-    "full_spectrum": make_palette(["#6a00a8", "#0000ff", "#00bfff", "#00ff80", "#ffff00", "#ff8000", "#ff0000"]),
-    "viridis": make_palette(["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"]),
-    "terrain": make_palette(["#0033a0", "#18a6a6", "#4caf50", "#d8c477", "#8c5a32", "#ffffff"]),
-    "blue_white_red": make_palette(["#053061", "#2166ac", "#67a9cf", "#f7f7f7", "#ef8a62", "#b2182b", "#67001f"]),
-    "grayscale": make_palette(["#000000", "#ffffff"]),
-    "turbo": make_palette(["#30123b", "#4662d7", "#35abf8", "#1ae4b6", "#72fe5e", "#c8ef34", "#faba39", "#f66b19", "#ca2a04", "#7a0403"]),
-    "plasma": make_palette(["#0d0887", "#6a00a8", "#b12a90", "#e16462", "#fca636", "#f0f921"]),
-    "inferno": make_palette(["#000004", "#320a5f", "#781c6d", "#bb3754", "#ed6925", "#fbb61a", "#fcffa4"]),
-    "magma": make_palette(["#000004", "#2c115f", "#721f81", "#b73779", "#f1605d", "#feb078", "#fcfdbf"]),
-    "cividis": make_palette(["#00204c", "#31446b", "#666970", "#958f78", "#c8b866", "#ffea46"]),
-    "cubehelix": make_palette(["#000000", "#1a2441", "#154e4b", "#5a6a3a", "#a07963", "#c29abd", "#c6d3f1", "#ffffff"]),
-    "spectral": make_palette(["#9e0142", "#d53e4f", "#f46d43", "#fee08b", "#ffffbf", "#e6f598", "#66c2a5", "#3288bd", "#5e4fa2"]),
-    "coolwarm": make_palette(["#3b4cc0", "#7092f3", "#aac7fd", "#dddddd", "#f7b89c", "#e7755b", "#b40426"]),
-    "seismic": make_palette(["#00004c", "#0000ff", "#00ffff", "#ffffff", "#ffff00", "#ff0000", "#4c0000"]),
-    "jet": make_palette(["#00007f", "#0000ff", "#007fff", "#00ffff", "#7fff7f", "#ffff00", "#ff7f00", "#ff0000", "#7f0000"]),
-    "rainbow": make_palette(["#6e40aa", "#417de0", "#1ac7c2", "#6ee263", "#d5e21a", "#ffb31a", "#f75c2f", "#d62f8c"]),
-    "ocean": make_palette(["#00112b", "#003f5c", "#007f8b", "#29b6a8", "#a8e6cf", "#f5ffff"]),
-    "bathymetry": make_palette(["#081d58", "#253494", "#225ea8", "#1d91c0", "#41b6c4", "#7fcdbb", "#c7e9b4", "#edf8b1"]),
-    "elevation": make_palette(["#0b5d1e", "#4c9a2a", "#b7c95b", "#d9c28f", "#9b7653", "#6b4f3a", "#ffffff"]),
-    "hot": make_palette(["#000000", "#7f0000", "#ff0000", "#ff7f00", "#ffff00", "#ffffff"]),
-    "copper": make_palette(["#000000", "#3d2618", "#7a4b2f", "#b8734a", "#e8a878", "#ffd8b1"]),
-    "blue_green": make_palette(["#081d58", "#225ea8", "#1d91c0", "#41b6c4", "#7fcdbb", "#c7e9b4", "#ffffcc"]),
-    "green_magenta": make_palette(["#276419", "#7fbc41", "#d9f0d3", "#f7f7f7", "#fde0ef", "#de77ae", "#8e0152"]),
-    "ice_fire": make_palette(["#001f4d", "#0066cc", "#66ccff", "#e8f8ff", "#fff2d8", "#ff9933", "#cc2200", "#4d0000"]),
-    "earth": make_palette(["#1b4332", "#52734d", "#9b8b5a", "#c2a878", "#8d6e63", "#5d4037", "#eeeeee"]),
-}
-
-PALETTE_TEXT_KEYS = (
-    "palette_classic_geophysics",
-    "palette_intense_geophysics",
-    "palette_full_spectrum",
-    "palette_viridis",
-    "palette_terrain",
-    "palette_blue_white_red",
-    "palette_grayscale",
-    "palette_turbo",
-    "palette_plasma",
-    "palette_inferno",
-    "palette_magma",
-    "palette_cividis",
-    "palette_cubehelix",
-    "palette_spectral",
-    "palette_coolwarm",
-    "palette_seismic",
-    "palette_jet",
-    "palette_rainbow",
-    "palette_ocean",
-    "palette_bathymetry",
-    "palette_elevation",
-    "palette_hot",
-    "palette_copper",
-    "palette_blue_green",
-    "palette_green_magenta",
-    "palette_ice_fire",
-    "palette_earth",
-)
-
-PALETTE_IDS = tuple(PALETTES)
-PALETTE_CATEGORIES = {
-    "classic_geophysics": "geophysics", "intense_geophysics": "geophysics",
-    "full_spectrum": "geophysics", "blue_white_red": "geophysics",
-    "viridis": "scientific", "turbo": "scientific", "plasma": "scientific",
-    "inferno": "scientific", "magma": "scientific", "cividis": "scientific",
-    "cubehelix": "scientific", "grayscale": "scientific",
-    "spectral": "diverging", "coolwarm": "diverging", "seismic": "diverging",
-    "green_magenta": "diverging", "ice_fire": "diverging",
-    "terrain": "topographic", "ocean": "topographic", "bathymetry": "topographic",
-    "elevation": "topographic", "earth": "topographic", "blue_green": "topographic",
-    "jet": "classic", "rainbow": "classic", "hot": "classic", "copper": "classic",
-}
-CATEGORY_IDS = ("all", "geophysics", "scientific", "diverging", "topographic", "classic", "custom")
 
 
 def sampled_raster_statistics(task, provider, band, extent, invalid_range_message,
@@ -1999,135 +1910,6 @@ class ColourDialog(StretchControlsMixin, QDialog):
         self._closed = False
         self.connect_extent_canvas()
         super().showEvent(event)
-
-
-def interpolate_colour(stops, position):
-    for i in range(len(stops) - 1):
-        lp, left = stops[i]
-        rp, right = stops[i + 1]
-        if position <= rp:
-            f = (position - lp) / (rp - lp) if rp > lp else 0
-            return QColor(
-                round(left.red() + f * (right.red() - left.red())),
-                round(left.green() + f * (right.green() - left.green())),
-                round(left.blue() + f * (right.blue() - left.blue())),
-            )
-    return QColor(stops[-1][1])
-
-
-def draw_histogram(painter, counts, values, minimum, maximum, language="es",
-                   width=640, height=300, sigma_range=None, stat_markers=()):
-    painter.fillRect(0, 0, width, height, QColor("white"))
-    left, top, right, bottom = 78, 52, width - 35, height - 58
-    plot_width, plot_height = max(1, right - left), max(1, bottom - top)
-    peak = max(1, max(counts, default=0))
-    es = language == "es"
-    painter.setPen(QColor("#334155"))
-    painter.drawText(left, 18, "Frecuencia (muestras)" if es else "Frequency (samples)")
-    painter.fillRect(left, 29, 14, 10, QColor("#718096"))
-    painter.drawText(left + 20, 39, "Histograma" if es else "Histogram")
-    painter.setPen(QColor("#e53e3e"))
-    painter.drawLine(left + 135, 29, left + 135, 41)
-    painter.setPen(QColor("#334155"))
-    painter.drawText(left + 144, 39, "Cortes de rampa" if es else "Ramp breaks")
-    for tick in range(5):
-        y = bottom - round(tick / 4 * plot_height)
-        painter.setPen(QColor("#e2e8f0"))
-        painter.drawLine(left, y, right, y)
-        painter.setPen(QColor("#334155"))
-        painter.drawText(2, y - 9, left - 10, 18, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                         f"{peak * tick / 4:,.0f}")
-    bin_width = plot_width / max(1, len(counts))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#718096"))
-    for i, count in enumerate(counts):
-        bar_height = count / peak * plot_height
-        painter.drawRect(left + round(i * bin_width), bottom - round(bar_height),
-                         max(1, math.ceil(bin_width)), round(bar_height))
-    if sigma_range:
-        low, high, mean = sigma_range
-        x1 = left + round((max(minimum, min(maximum, low)) - minimum) / (maximum - minimum) * plot_width)
-        x2 = left + round((max(minimum, min(maximum, high)) - minimum) / (maximum - minimum) * plot_width)
-        painter.fillRect(x1, top, max(0, x2 - x1), plot_height, QColor(34, 197, 94, 65))
-        painter.setPen(QColor("#15803d"))
-        for marker in (low, mean, high):
-            if minimum <= marker <= maximum:
-                mx = left + round((marker - minimum) / (maximum - minimum) * plot_width)
-                painter.drawLine(mx, top, mx, bottom)
-    painter.setPen(QColor(229, 62, 62, 110))
-    for value in values:
-        if minimum <= value <= maximum:
-            x = left + round((value - minimum) / (maximum - minimum) * plot_width)
-            painter.drawLine(x, top, x, bottom)
-    labels_drawn = set()
-    for marker, label, colour in stat_markers:
-        painter.setPen(QColor(colour))
-        if minimum <= marker <= maximum:
-            mx = left + round((marker - minimum) / (maximum - minimum) * plot_width)
-            painter.drawLine(mx, top, mx, bottom)
-        if label not in labels_drawn:
-            text = f"{label}: {marker:.6g}"
-            if not minimum <= marker <= maximum:
-                text += " *"
-            painter.drawText(left + 8, top + 18 + len(labels_drawn) * 18, text)
-            labels_drawn.add(label)
-    painter.setPen(QColor("#334155"))
-    painter.drawLine(left, top, left, bottom)
-    painter.drawLine(left, bottom, right, bottom)
-    ticks = max(2, min(6, plot_width // 110))
-    for tick in range(ticks + 1):
-        x = left + round(tick / ticks * plot_width)
-        value = minimum + tick / ticks * (maximum - minimum)
-        painter.drawLine(x, bottom, x, bottom + 5)
-        painter.drawText(x - 48, bottom + 8, 96, 20, Qt.AlignmentFlag.AlignCenter, f"{value:.5g}")
-    painter.drawText(left, height - 24, plot_width, 20, Qt.AlignmentFlag.AlignCenter,
-                     "Valor del ráster (unidades de la banda)" if es
-                     else "Raster value (band units)")
-
-
-def read_palette(path, translate=None):
-    tr = translate or (lambda key: TEXT["es"].get(key, key))
-    rows = []
-    clr = str(path).lower().endswith(".clr")
-    with open(path, "r", encoding="utf-8-sig") as source:
-        for line in source:
-            line = line.strip()
-            if not line or line.startswith(("#", "//", "!")):
-                continue
-            if clr:
-                fields = re.split(r"[\s,;]+", line, maxsplit=5)
-                if len(fields) < 3:
-                    continue
-                try:
-                    float(fields[0])
-                except ValueError:
-                    continue
-                if len(fields) == 3:
-                    rows.append((None, list(map(float, fields))))
-                else:
-                    value, r, g, b = map(float, fields[:4])
-                    alpha = float(fields[4]) if len(fields) >= 5 else 255
-                    rows.append((value, [r, g, b, alpha]))
-                continue
-            tokens = re.findall(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", line)
-            if len(tokens) >= 3:
-                numbers = [float(token) for token in tokens]
-                rows.append((None, numbers) if len(numbers) == 3 else (numbers[0], numbers[-3:]))
-    if len(rows) < 2:
-        raise ValueError(tr("not_enough_rgb"))
-    if any(any(c < 0 or c > 255 for c in rgb) for _, rgb in rows):
-        raise ValueError(tr("rgb_range"))
-    if all(p is not None for p, _ in rows):
-        rows.sort()
-        low, high = rows[0][0], rows[-1][0]
-        if high <= low or any(rows[i][0] == rows[i + 1][0] for i in range(len(rows) - 1)):
-            raise ValueError(tr("invalid_positions"))
-        positions = [(p - low) / (high - low) for p, _ in rows]
-    elif all(p is None for p, _ in rows):
-        positions = [i / (len(rows) - 1) for i in range(len(rows))]
-    else:
-        raise ValueError(tr("mixed_format"))
-    return [(p, QColor(*[round(channel) for channel in rgb])) for p, (_, rgb) in zip(positions, rows)]
 
 
 class GeoRampPlugin:
