@@ -12,7 +12,6 @@ from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QCursor
 from qgis.PyQt.QtWidgets import QCheckBox, QLabel, QPushButton
 
-
 from .qgis_compat import polygon_geometry, polygon_layer_filter
 
 

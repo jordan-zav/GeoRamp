@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - QGIS 4 compatibility and import security (2026-12-20)
+
+- Declare support from QGIS 3.34 through 4.x and Qt6.
+- Resolve geometry, layer filter, Processing and shader enums across QGIS bindings.
+- Validate QML and colour-table imports. Validate archive paths before test extraction.
+- Run Bandit in CI and fail on medium and high severity findings.
+- Move palette helpers and histogram painting into separate modules.
+
 ## 1.2.0 — Scientific precision, visual UX and QGIS Processing (2026-12-08)
 
 - Diverging pivot / zero-centered anchoring (symmetric and asymmetric modes) for

@@ -3,6 +3,7 @@
 import math
 import re
 from io import StringIO
+from itertools import pairwise
 
 from qgis.PyQt.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
 
@@ -171,7 +172,7 @@ def read_palette(path, translate=None):
         rows.sort()
         low, high = rows[0][0], rows[-1][0]
         span = high - low
-        if not math.isfinite(span) or any(left[0] == right[0] for left, right in zip(rows, rows[1:])):
+        if not math.isfinite(span) or any(left[0] == right[0] for left, right in pairwise(rows)):
             raise ValueError(tr("invalid_positions"))
         positions = [(p - low) / span for p, _ in rows]
     elif all(p is None for p, _ in rows):

@@ -53,7 +53,6 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
     QWidgetAction,
 )
-
 from qgis.PyQt.QtXml import QDomDocument
 
 from .curve_editor import CurveHistogram
@@ -64,18 +63,18 @@ from .distributions import percentile_range, sampled_histogram
 from .dock import DOCK_SETTING, GeoRampDockWidget, dock_action
 from .dock import TEXT as DOCK_TEXT
 from .follow import CanvasFollowManager
-from .histogram_paint import draw_histogram as draw_histogram
+from .histogram_paint import draw_histogram
 from .palettes import (
-    CATEGORY_IDS as CATEGORY_IDS,
-    PALETTE_CATEGORIES as PALETTE_CATEGORIES,
+    CATEGORY_IDS,
+    PALETTE_CATEGORIES,
     PALETTE_ERRORS_ES,
-    PALETTE_IDS as PALETTE_IDS,
-    PALETTE_TEXT_KEYS as PALETTE_TEXT_KEYS,
-    PALETTES as PALETTES,
-    interpolate_colour as interpolate_colour,
-    make_palette as make_palette,
-    palette_icon as palette_icon,
-    read_palette as read_palette,
+    PALETTE_IDS,
+    PALETTE_TEXT_KEYS,
+    PALETTES,
+    interpolate_colour,  # noqa: F401 - re-export for existing callers.
+    make_palette,  # noqa: F401 - re-export for existing callers.
+    palette_icon,
+    read_palette,
 )
 from .qml_import import read_qml
 from .qt_compat import QAction

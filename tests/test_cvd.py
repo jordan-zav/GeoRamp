@@ -56,7 +56,7 @@ def test_luminance_order_in_both_directions_and_plateaus():
 
 
 def test_metadata_covers_exact_builtin_palettes():
-    plugin = Path(__file__).resolve().parents[1] / "georamp/plugin.py"
+    plugin = Path(__file__).resolve().parents[1] / "georamp/palettes.py"
     tree = ast.parse(plugin.read_bytes())
     palettes = next(
         node.value for node in tree.body
