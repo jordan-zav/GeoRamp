@@ -427,6 +427,8 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
         extent = extent.intersect(QgsRectangle(*sample_extent))
         if extent.isEmpty():
             raise ValueError(tr("extent_empty"))
+    # Keep the provider metadata before sampling the independent raster block.
+    nodata = provider.sourceNoDataValue(band) if provider.sourceHasNoDataValue(band) else None
     task.setProgress(10)
     sample = sampled_raster_statistics(
         task, provider, band, extent,
@@ -449,7 +451,7 @@ def analyse_raster_task(task, source, provider_type, layer_id, band, manual,
         "sample_crs": layer.crs().toWkt(),
         "area_wkb_hex": mask_wkb.hex() if mask_wkb else None,
         "user_nodata": list(user_nodata), "use_source_nodata": use_source_nodata,
-        "nodata": provider.sourceNoDataValue(band) if provider.sourceHasNoDataValue(band) else None,
+        "nodata": nodata,
     }
     if samples_only:
         return {**metadata, "sorted_samples": sorted(values)}

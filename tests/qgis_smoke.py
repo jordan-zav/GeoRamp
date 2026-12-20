@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import time
+import traceback
 from pathlib import Path
 from unittest.mock import patch
 
@@ -179,15 +180,37 @@ dialog = plugin.dialog
 dialog.resize(1560, 1040)
 
 
+calculation_finished = dialog.calculation_finished
+
+
+def trace_calculation_error(exception, result=None):
+    if exception is not None and str(exception) != "Task canceled":
+        traceback.print_exception(exception)
+    return calculation_finished(exception, result)
+
+
+dialog.calculation_finished = trace_calculation_error
+
+
 def settled():
-    wait_until(
-        lambda: (
+    def idle():
+        assert not warnings, warnings
+        return (
             dialog.active_task is None
             and not dialog.live_timer.isActive()
             and dialog.last_analysis is not None
         )
-    )
-    assert not warnings, warnings
+
+    try:
+        wait_until(idle)
+    except AssertionError:
+        print(
+            "GeoRamp state:",
+            f"action={dialog.pending_action!r}, queued={dialog.queued_action!r}, "
+            f"message={dialog.viewer_message.text()!r}",
+            flush=True,
+        )
+        raise
 
 
 settled()
