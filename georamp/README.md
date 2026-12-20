@@ -1,6 +1,6 @@
 # GeoRamp para QGIS
 
-Plugin para QGIS 3.34 o superior que aplica rampas RGB y distribuciones estadísticas a bandas ráster.
+Plugin para QGIS 3.34 a 4.x que aplica rampas RGB y distribuciones estadísticas a bandas ráster.
 
 ## Funciones
 
@@ -49,7 +49,7 @@ Se aceptan filas R,G,B o posición,R,G,B, separadas por comas, punto y coma o es
 
 ## Instalación
 
-Instala georamp-1.1.0.zip desde Complementos → Administrar e instalar complementos → Instalar a partir de ZIP. Requiere QGIS 3.34 o superior. Esta versión es experimental local; se probó en QGIS 3.44.12.
+Instala georamp-1.3.0.zip desde Complementos → Administrar e instalar complementos → Instalar a partir de ZIP. Requiere QGIS 3.34 a 4.x. Esta versión es experimental local; se probó en QGIS 3.44.12.
 
 ## Extensión y edición de curva
 

@@ -22,15 +22,10 @@ y no sustituye el análisis espacial con CRS explícito.
 
 ## Instalar y empezar en QGIS
 
-Requiere QGIS 3.34 o superior. La versión 1.2.0 incorpora pivote simétrico y
-asimétrico, distribuciones SymLog y Gamma, escala compartida multi-capa,
-formato de leyenda con unidades y precisión, exportación CLR/CPT/TBL/ZON y
-preajustes JSON, vista previa CVD/luminancia, sombreado direccional integrado,
-panel acoplable y proveedor de QGIS Processing (`georamp:apply_style` y
-`georamp:apply_recipe`). La suite integrada pasa 197 pruebas Python, Ruff,
-comprobaciones Qt6 (164 atributos) y 15/15 bloques en QGIS 3.44.12.
-La disponibilidad en el repositorio de complementos QGIS requiere una
-publicación y revisión separadas.
+GeoRamp 1.3.0 declara soporte para QGIS 3.34 a 4.x (m?ximo 4.99), con
+bindings Qt5 y Qt6. Consulta el [informe de validaci?n](docs/VALIDATION_1_3_0.md)
+para conocer los entornos y las comprobaciones ejecutadas.
+
 
 1. Obtén un ZIP desde [Releases](https://github.com/jordan-zav/GeoRamp/releases)
    cuando esté disponible, o genéralo con el empaquetador.
@@ -155,6 +150,25 @@ python -m pytest -q
 Complementa las pruebas con rásteres constantes, sesgados, con signos opuestos
 y abundante NoData. El código QGIS vive en georamp; la extensión en
 vscode-georamp y las pruebas en tests.
+
+## Seguridad
+
+La importaci?n de QML admite archivos de hasta 32 MiB y rechaza declaraciones de
+entidades XML. Las tablas de color admiten hasta 8 MiB y se validan los canales y
+las posiciones num?ricas. La integraci?n continua ejecuta Bandit sobre el
+complemento y los scripts Python y falla ante hallazgos de severidad media o alta.
+
+    python -m pip install bandit==1.9.4
+    python -m bandit -r georamp scripts -ll
+
+Ejecuta Bandit sin la opci?n de severidad para incluir los hallazgos bajos.
+
+En Windows, define DEVRESOURCES_SESSION con una carpeta de sesi?n existente y
+GEORAMP_QGIS_ROOT con la instalaci?n de QGIS que quieras probar. El lanzador usa
+QGIS 3.44.12 por defecto.
+
+    python scripts/package_plugin.py
+    scripts/run_qgis_python.cmd -B tests/qgis_smoke.py dist/georamp-1.3.0.zip
 
 ## Licencia y contacto
 

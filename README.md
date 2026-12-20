@@ -11,7 +11,7 @@ Inspect raster distributions, choose an explicit stretch and apply repeatable
 continuous or classified colour tables without losing NoData semantics.
 
 [![Status: release](https://img.shields.io/badge/status-release-589632)](#project-status)
-[![QGIS plugin 1.2.0](https://img.shields.io/badge/QGIS%20plugin-1.2.0-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
+[![QGIS plugin 1.3.0](https://img.shields.io/badge/QGIS%20plugin-1.3.0-589632?logo=qgis&logoColor=white)](georamp/metadata.txt)
 [![VS Code extension 0.4.1](https://img.shields.io/badge/VS%20Code-0.4.1-007acc?logo=visualstudiocode&logoColor=white)](vscode-georamp/package.json)
 [![Tests](https://img.shields.io/github/actions/workflow/status/jordan-zav/GeoRamp/tests.yml?branch=main&label=tests)](https://github.com/jordan-zav/GeoRamp/actions/workflows/tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-0f766e)](LICENSE)
@@ -99,12 +99,12 @@ visual approximations and are not proprietary commercial colour tables.
 
 ## Install the QGIS plugin
 
-1. download <code>georamp-1.1.1.zip</code> from the [GitHub release](https://github.com/jordan-zav/GeoRamp/releases/tag/v1.1.1), or build it using <code>python scripts/package_plugin.py</code> (use <code>--output-dir</code> to choose the artifact directory);
+1. build <code>georamp-1.3.0.zip</code> using <code>python scripts/package_plugin.py</code> (use <code>--output-dir</code> to choose the artifact directory), or select an available version from [GitHub Releases](https://github.com/jordan-zav/GeoRamp/releases);
 2. open **Plugins → Manage and Install Plugins** in QGIS;
 3. choose **Install from ZIP**; and
 4. enable GeoRamp, then open **Raster → GeoRamp**.
 
-The minimum supported version declared by the plugin is QGIS 3.34.
+GeoRamp 1.3.0 declares support for QGIS 3.34 through 4.x (maximum 4.99), with Qt5 and Qt6 bindings.
 
 QGIS Plugins submission is pending. ZIP files are generated locally and are not
 included in the source checkout.
@@ -207,6 +207,18 @@ python -m pytest -q
 python scripts/package_plugin.py
 ~~~
 
+### Security
+
+QML imports accept files up to 32 MiB and reject XML entity declarations.
+Palette imports accept files up to 8 MiB and validate numeric positions and colour
+channels. CI runs Bandit over the plugin and Python scripts and fails on medium or
+high severity findings. Run the same check locally with:
+
+    python -m pip install bandit==1.9.4
+    python -m bandit -r georamp scripts -ll
+
+Omit the severity flag to include low severity findings.
+
 ### VS Code/TypeScript
 
 ~~~powershell
@@ -232,14 +244,12 @@ signed and NoData-rich rasters.
 
 ## Project status
 
-The QGIS plugin version is 1.2.0, adding diverging pivot anchoring, SymLog and
-Gamma distributions, shared multi-layer scales, publication legend formatting,
-CLR/CPT/TBL/ZON export and user presets, CVD/luminance preview, integrated
-sun-shading, dockable panel mode and a QGIS Processing provider with JSON
-recipes. Availability in the QGIS plugin repository is a separate publication
-and review step. The integrated suite passes 197 Python tests, Ruff, offscreen
-Qt6 widget checks (164 Qt attributes) and 15/15 offscreen QGIS 3.44.12 smoke
-checks. The independently versioned VS Code extension remains 0.4.1.
+GeoRamp 1.3.0 adds QGIS 4 compatibility and hardens QML and palette imports.
+See the [1.3.0 validation report](docs/VALIDATION_1_3_0.md) for the tested runtimes
+and checks. The independently versioned VS Code extension remains 0.4.1.
+
+### Earlier GUI validation
+
 
 Executed validation: 21 Python tests and Ruff passed. The packaged GUI was run
 with QGIS 3.44.12, Qt offscreen, a synthetic two-band DEM and an isolated profile.
@@ -256,11 +266,12 @@ by metadata have not been exercised in this validation.
 For reproduction in this managed Windows workspace, use DEVRESOURCES_RUN.cmd
 before development commands. The real-runtime check is:
 
-    scripts/run_qgis_python.cmd tests/qgis_smoke.py dist/georamp-1.1.1.zip
+    scripts/run_qgis_python.cmd -B tests/qgis_smoke.py dist/georamp-1.3.0.zip
 
-The launcher defaults to the installed QGIS 3.44.12; GEORAMP_QGIS_ROOT overrides
-that local path. The synthetic GUI test writes validation details under the
-DevResources session and English captures under assets/screenshots.
+Set DEVRESOURCES_SESSION to an existing writable session directory. The launcher
+defaults to QGIS 3.44.12. Set GEORAMP_QGIS_ROOT to another QGIS installation, such as
+QGIS 4, to use its bundled Python. Each run writes a fresh profile, report and
+captures inside the session.
 
 The ZIP was also installed via QGIS's plugin manager in a fresh, visible Windows
 desktop profile. Automated mouse interactions and rendering checks used a real
