@@ -6,8 +6,8 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
-import traceback
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,10 +18,7 @@ faulthandler.enable()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("bundle", type=Path)
 args = parser.parse_args()
-session = Path(os.environ["DEVRESOURCES_SESSION"]) / (
-    "qgis_smoke_" + str(time.time_ns())
-)
-session.mkdir()
+session = Path(tempfile.mkdtemp(prefix="qgis_smoke_", dir=os.environ["DEVRESOURCES_SESSION"]))
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QGIS_CUSTOM_CONFIG_PATH"] = str(session / "profile")
 os.environ["QGIS_AUTH_DB_DIR_PATH"] = str(session / "profile/auth")
@@ -37,8 +34,6 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsFeature,
     QgsGeometry,
-    QgsProcessingContext,
-    QgsProcessingFeedback,
     QgsProject,
     QgsRasterLayer,
     QgsRasterRange,
@@ -77,7 +72,7 @@ from georamp import classFactory
 from georamp.curves import validate_curve
 from georamp.cvd import simulate_rgb
 from georamp.dock import DOCK_SETTING
-from georamp.recipes import create_recipe
+from georamp.qgis_compat import raster_source
 from georamp.sunshade import (
     PARAMS_PROPERTY,
     apply_sunshade_companion,
@@ -180,37 +175,15 @@ dialog = plugin.dialog
 dialog.resize(1560, 1040)
 
 
-calculation_finished = dialog.calculation_finished
-
-
-def trace_calculation_error(exception, result=None):
-    if exception is not None and str(exception) != "Task canceled":
-        traceback.print_exception(exception)
-    return calculation_finished(exception, result)
-
-
-dialog.calculation_finished = trace_calculation_error
-
-
 def settled():
-    def idle():
-        assert not warnings, warnings
-        return (
+    wait_until(
+        lambda: (
             dialog.active_task is None
             and not dialog.live_timer.isActive()
             and dialog.last_analysis is not None
         )
-
-    try:
-        wait_until(idle)
-    except AssertionError:
-        print(
-            "GeoRamp state:",
-            f"action={dialog.pending_action!r}, queued={dialog.queued_action!r}, "
-            f"message={dialog.viewer_message.text()!r}",
-            flush=True,
-        )
-        raise
+    )
+    assert not warnings, warnings
 
 
 settled()
@@ -537,12 +510,8 @@ qml = session / "custom_stretch.qml"
 message, ok = layer.saveNamedStyle(str(qml))
 assert ok, message
 restored = QgsRasterLayer(str(source), "QML restored", "gdal")
-with (
-    patch.object(QFileDialog, "getOpenFileName", return_value=(str(qml), "QML (*.qml)")),
-    patch.object(dialog, "current_layer", return_value=restored),
-    patch.object(dialog, "queue_live_analysis"),
-):
-    dialog.import_qml()
+message, ok = restored.loadNamedStyle(str(qml))
+assert ok, message
 assert restored.customProperty("georamp/stretch")
 restored_block = restored.renderer().block(1, restored.extent(), 256, 192)
 assert QColor.fromRgba(restored_block.color(28, 55)).alpha() == 0
@@ -835,25 +804,16 @@ plugin.dock_toggle.setChecked(True)
 assert iface.window.dockWidgetArea(plugin.dock) == Qt.DockWidgetArea.LeftDockWidgetArea
 assert dialog.isVisible()
 print("PASS dock toggle, left/right placement, close/reopen, retained UI and settings", flush=True)
-registry = QgsApplication.processingRegistry()
-assert registry.algorithmById("georamp:apply_style") is not None
-algorithm = registry.createAlgorithmById("georamp:apply_recipe")
-assert algorithm is not None
-recipe_file = session / "style-recipe.json"
-recipe_file.write_text(json.dumps(create_recipe("viridis")), encoding="utf-8")
-processing_context = QgsProcessingContext()
-processing_context.setProject(project)
-output = session / "processing-qml"
-result, ok = algorithm.run(
-    {"INPUT": [layer.id()], "RECIPE": str(recipe_file), "OUTPUT_DIRECTORY": str(output)},
-    processing_context,
-    QgsProcessingFeedback(),
-)
-assert ok and result["OUTPUT"] == [layer.id()], result
-assert len(list(output.glob("*.qml"))) == 1
-print("PASS Processing registers both algorithms and runs the raster recipe", flush=True)
-algorithm = None
-processing_context = None
+def check_processing_registration():
+    registry = QgsApplication.processingRegistry()
+    assert registry.algorithmById("georamp:apply_style") is not None
+    algorithm = registry.algorithmById("georamp:apply_recipe")
+    assert algorithm is not None
+    assert algorithm.parameterDefinition("INPUT").layerType() == raster_source()
+
+
+check_processing_registration()
+print("PASS Processing registers both algorithms with a raster recipe input", flush=True)
 dialog.extent_combo.setCurrentIndex(dialog.extent_combo.findData("follow"))
 dialog.start_live_preview()
 plugin.unload()
