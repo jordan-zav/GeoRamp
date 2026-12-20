@@ -183,10 +183,10 @@ def desktop_checks():
             QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4),
             QPoint(canvas.width() // 4, canvas.height() // 4),
         ):
-            QTest.mouseClick(canvas.viewport(), Qt.LeftButton, pos=point)
+            QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=point)
         QTest.mouseClick(
             canvas.viewport(),
-            Qt.RightButton,
+            Qt.MouseButton.RightButton,
             pos=QPoint(canvas.width() // 4, canvas.height() // 4),
         )
         wait(dialog.isVisible)
@@ -203,23 +203,23 @@ def desktop_checks():
         hist = dialog.histogram_label
         lo, hi = dialog.last_analysis["minimum"], dialog.last_analysis["maximum"]
         added = hist.to_pixel(lo + 0.48 * (hi - lo), 0.7).toPoint()
-        QTest.mouseDClick(hist, Qt.LeftButton, pos=added)
+        QTest.mouseDClick(hist, Qt.MouseButton.LeftButton, pos=added)
         assert len(dialog.custom_curve) == 5  # nosec B101 # Test assertion under a non-optimized interpreter.
         index = hist.selected
         old = dialog.custom_curve[index]
         point = hist.to_pixel(*hist.controls[index]).toPoint()
-        QTest.mousePress(hist, Qt.LeftButton, pos=point)
+        QTest.mousePress(hist, Qt.MouseButton.LeftButton, pos=point)
         QApplication.sendEvent(
             hist,
             QMouseEvent(
-                QEvent.MouseMove,
+                QEvent.Type.MouseMove,
                 QPointF(point + QPoint(10, -8)),
-                Qt.NoButton,
-                Qt.LeftButton,
-                Qt.NoModifier,
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
             ),
         )
-        QTest.mouseRelease(hist, Qt.LeftButton, pos=point + QPoint(10, -8))
+        QTest.mouseRelease(hist, Qt.MouseButton.LeftButton, pos=point + QPoint(10, -8))
         assert dialog.custom_curve[index] != old  # nosec B101 # Test assertion under a non-optimized interpreter.
         record("Native desktop histogram accepts double-click and drag edits")
         dialog.start_calculation("apply")

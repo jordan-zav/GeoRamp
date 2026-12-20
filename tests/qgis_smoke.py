@@ -311,10 +311,10 @@ assert not dialog.isVisible()
 canvas = iface.canvas
 start = QPoint(canvas.width() // 4, canvas.height() // 4)
 end = QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4)
-QTest.mousePress(canvas.viewport(), Qt.LeftButton, pos=start)
+QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, pos=start)
 QTest.mouseMove(canvas.viewport(), end, delay=30)
 app.processEvents()
-QTest.mouseRelease(canvas.viewport(), Qt.LeftButton, pos=end)
+QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, pos=end)
 wait_until(dialog.isVisible)
 settled()
 assert dialog.last_analysis["scope"] == "custom"
@@ -398,10 +398,10 @@ for point in (
     QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4),
     QPoint(canvas.width() // 4, canvas.height() // 4),
 ):
-    QTest.mouseClick(canvas.viewport(), Qt.LeftButton, pos=point)
+    QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, pos=point)
 QTest.mouseClick(
     canvas.viewport(),
-    Qt.RightButton,
+    Qt.MouseButton.RightButton,
     pos=QPoint(canvas.width() // 4, canvas.height() // 4),
 )
 wait_until(dialog.isVisible)
@@ -409,7 +409,7 @@ settled()
 assert dialog._drawn_polygon
 assert dialog._polygon_tool is None
 dialog.start_polygon_draw()
-QTest.keyClick(canvas, Qt.Key_Escape)
+QTest.keyClick(canvas, Qt.Key.Key_Escape)
 wait_until(dialog.isVisible)
 assert dialog._polygon_tool is None
 dialog.tabs.setCurrentIndex(0)
@@ -442,13 +442,13 @@ hist = dialog.histogram_label
 start_count = len(dialog.custom_curve)
 lo, hi = dialog.last_analysis["minimum"], dialog.last_analysis["maximum"]
 position = hist.to_pixel(lo + 0.37 * (hi - lo), 0.42).toPoint()
-QTest.mouseDClick(hist, Qt.LeftButton, pos=position)
+QTest.mouseDClick(hist, Qt.MouseButton.LeftButton, pos=position)
 app.processEvents()
 assert len(dialog.custom_curve) == start_count + 1
 selected = hist.selected
 old = dialog.custom_curve[selected]
 start = hist.to_pixel(*hist.controls[selected]).toPoint()
-QTest.mousePress(hist, Qt.LeftButton, pos=start)
+QTest.mousePress(hist, Qt.MouseButton.LeftButton, pos=start)
 assert hist.dragging == selected, (
     hist.dragging,
     selected,
@@ -459,21 +459,21 @@ QTest.mouseMove(hist, start + QPoint(8, -6), delay=30)
 QApplication.sendEvent(
     hist,
     QMouseEvent(
-        QEvent.MouseMove,
+        QEvent.Type.MouseMove,
         QPointF(start + QPoint(8, -6)),
-        Qt.NoButton,
-        Qt.LeftButton,
-        Qt.NoModifier,
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
     ),
 )
 app.processEvents()
-QTest.mouseRelease(hist, Qt.LeftButton, pos=start + QPoint(8, -6))
+QTest.mouseRelease(hist, Qt.MouseButton.LeftButton, pos=start + QPoint(8, -6))
 assert dialog.custom_curve[selected] != old
 validate_curve(dialog.custom_curve)
 before_key = dialog.custom_curve[selected]
-QTest.keyClick(hist, Qt.Key_Left)
+QTest.keyClick(hist, Qt.Key.Key_Left)
 assert dialog.custom_curve[selected] != before_key
-QTest.keyClick(hist, Qt.Key_Delete)
+QTest.keyClick(hist, Qt.Key.Key_Delete)
 assert len(dialog.custom_curve) == start_count
 
 # Set a simple curve to exercise endpoint repositioning and exact numeric entry.
@@ -485,7 +485,7 @@ assert not hist.editable
 dialog.edit_curve_check.setChecked(True)
 old_minimum = dialog.last_analysis["minimum"]
 point = hist.to_pixel(lo + 0.1 * (hi - lo), 0.02).toPoint()
-QTest.mouseDClick(hist, Qt.LeftButton, pos=point)
+QTest.mouseDClick(hist, Qt.MouseButton.LeftButton, pos=point)
 assert dialog.manual_check.isChecked()
 assert dialog.last_analysis["minimum"] > old_minimum
 
@@ -499,7 +499,7 @@ def enter_exact_value():
 
 
 QTimer.singleShot(50, enter_exact_value)
-QTest.mouseDClick(hist, Qt.LeftButton, pos=hist.to_pixel(*hist.controls[-1]).toPoint())
+QTest.mouseDClick(hist, Qt.MouseButton.LeftButton, pos=hist.to_pixel(*hist.controls[-1]).toPoint())
 validate_curve(dialog.custom_curve)
 assert dialog.histogram_label.transfer
 print(
@@ -854,7 +854,7 @@ iface.canvas.setLayers([])
 dialog.deleteLater()
 iface.window.deleteLater()
 app.processEvents()
-QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 restored = None
 renderer = None
 block = None
