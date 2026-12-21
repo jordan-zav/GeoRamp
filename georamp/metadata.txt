@@ -4,7 +4,6 @@ description=Scientific colour ramps, automatic canvas stretches, polygon areas a
 version=1.3.0
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
-supportsQt6=True
 author=Jordan Zavaleta
 email=jordanzav@gisgeo.dev
 about=Style rasters with 27 scientific/geophysical ramps. Supports Linear, Normal, Equal Area, Log-Linear, SymLog and Gamma stretches, symmetric/asymmetric pivot anchoring, shared multi-layer scales, whole/fixed/following canvas extents, rectangles or polygon masks with holes, editable histogram curves, CVD/luminance preview, integrated sun-shading, dockable panel mode, colour-table export (CLR/CPT/TBL/ZON), user presets, QML metadata and QGIS Processing algorithms (apply_style / apply_recipe). English/Spanish GUI with NoData-aware sampling.

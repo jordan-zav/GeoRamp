@@ -24,7 +24,7 @@ def test_qgis_metadata_is_complete():
     assert all(general[key].strip() for key in required)
     assert general["qgisminimumversion"] == "3.34"
     assert general["qgismaximumversion"] == "4.99"
-    assert general.getboolean("supportsqt6")
+    assert "supportsqt6" not in general
     assert (ROOT / "LICENSE").is_file()
 
 
