@@ -263,12 +263,11 @@ Raster SHA-256 stayed unchanged; native QML preserved user-NoData transparency.
 No real user profile or private dataset was modified. Other QGIS versions declared
 by metadata have not been exercised in this validation.
 
-For reproduction in this managed Windows workspace, use DEVRESOURCES_RUN.cmd
-before development commands. The real-runtime check is:
+To reproduce the real-runtime check in an isolated local Python environment:
 
     scripts/run_qgis_python.cmd -B tests/qgis_smoke.py dist/georamp-1.3.0.zip
 
-Set DEVRESOURCES_SESSION to an existing writable session directory. The launcher
+Optionally set GEORAMP_SESSION_DIR to an existing writable session directory (defaults to the system temporary directory). The launcher
 defaults to QGIS 3.44.12. Set GEORAMP_QGIS_ROOT to another QGIS installation, such as
 QGIS 4, to use its bundled Python. Each run writes a fresh profile, report and
 captures inside the session.

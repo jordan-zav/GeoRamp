@@ -18,7 +18,7 @@ faulthandler.enable()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("bundle", type=Path)
 args = parser.parse_args()
-session = Path(tempfile.mkdtemp(prefix="qgis_smoke_", dir=os.environ["DEVRESOURCES_SESSION"]))
+session = Path(tempfile.mkdtemp(prefix="qgis_smoke_", dir=os.environ.get("GEORAMP_SESSION_DIR") or None))
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QGIS_CUSTOM_CONFIG_PATH"] = str(session / "profile")
 os.environ["QGIS_AUTH_DB_DIR_PATH"] = str(session / "profile/auth")

@@ -54,8 +54,7 @@ is checked again afterwards and must be identical.
 
 - Build the ZIP with scripts/package_plugin.py.
 - Run tests/qgis_smoke.py through scripts/run_qgis_python.cmd for synthetic GUI
-  checks. In the managed workspace, use DEVRESOURCES_RUN.cmd for development
-  commands and the existing resource/lock conventions.
+  checks in an isolated local Python environment.
 - Run scripts/qgis_desktop_review.py through QGIS Python for the normal desktop
   review. Supply the ZIP, local public DEM, a new output directory and QGIS binary.
 - The scripts write machine-readable reports and process results in the review

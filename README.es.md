@@ -163,7 +163,7 @@ complemento y los scripts Python y falla ante hallazgos de severidad media o alt
 
 Ejecuta Bandit sin la opci?n de severidad para incluir los hallazgos bajos.
 
-En Windows, define DEVRESOURCES_SESSION con una carpeta de sesi?n existente y
+En Windows, define opcionalmente GEORAMP_SESSION_DIR con una carpeta de sesi?n existente y
 GEORAMP_QGIS_ROOT con la instalaci?n de QGIS que quieras probar. El lanzador usa
 QGIS 3.44.12 por defecto.
 

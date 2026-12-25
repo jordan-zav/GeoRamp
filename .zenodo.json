@@ -1,0 +1,29 @@
+{
+  "title": "GeoRamp: Scientific colour ramps and raster stretching for QGIS",
+  "version": "1.3.0",
+  "upload_type": "software",
+  "description": "Scientific colour ramps, automatic canvas stretches, polygon areas, editable histogram curves, colour-table export and QGIS Processing algorithms for raster visualization in QGIS 3 and QGIS 4.",
+  "creators": [
+    {
+      "name": "Zavaleta, Jordan",
+      "affiliation": "Universidad Nacional de Ingeniería"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "QGIS",
+    "raster",
+    "color ramp",
+    "geophysics",
+    "histogram",
+    "palette",
+    "visualization"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/jordan-zav/GeoRamp",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
